@@ -1,0 +1,72 @@
+@keyframes floatSlow {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  50% {
+    transform: translate3d(0, -14px, 0) rotate(2deg);
+  }
+}
+
+@keyframes orbitSpin {
+  0% {
+    transform: rotateX(68deg) rotateY(14deg) rotateZ(0deg);
+  }
+  100% {
+    transform: rotateX(68deg) rotateY(14deg) rotateZ(360deg);
+  }
+}
+
+@keyframes orbitSpinReverse {
+  0% {
+    transform: rotateX(-55deg) rotateY(32deg) rotateZ(360deg);
+  }
+  100% {
+    transform: rotateX(-55deg) rotateY(32deg) rotateZ(0deg);
+  }
+}
+
+@keyframes marqueeScroll {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.animate-float-slow {
+  animation: floatSlow 7s ease-in-out infinite;
+}
+
+.animate-orbit-spin {
+  animation: orbitSpin 18s linear infinite;
+}
+
+.animate-orbit-spin-reverse {
+  animation: orbitSpinReverse 24s linear infinite;
+}
+
+.animate-marquee {
+  animation: marqueeScroll 36s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto !important;
+  }
+
+  .animate-float-slow,
+  .animate-orbit-spin,
+  .animate-orbit-spin-reverse,
+  .animate-marquee {
+    animation: none !important;
+  }
+
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
