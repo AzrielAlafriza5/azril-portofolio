@@ -1,0 +1,358 @@
+{
+  "entities": {
+    "SiteProfileConfig": {
+      "title": "SiteProfileConfig",
+      "description": "Public portfolio profile media configuration including portrait photo URL, crop transform, and CV link.",
+      "type": "object",
+      "properties": {
+        "profileImage": {
+          "type": "string",
+          "maxLength": 512,
+          "description": "URL or media:// reference for the vertical profile photo."
+        },
+        "profileTransform": {
+          "type": "object",
+          "description": "Optional crop/zoom/rotation preview settings for the profile image."
+        },
+        "cvUrl": {
+          "type": "string",
+          "maxLength": 1024,
+          "description": "External link to Azril's downloadable CV."
+        },
+        "updatedBy": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "UID of the admin user who last updated this configuration."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["profileImage", "cvUrl", "updatedBy", "createdAt", "updatedAt"]
+    },
+    "SiteContactConfig": {
+      "title": "SiteContactConfig",
+      "description": "Public contact channels displayed on the portfolio Contact section.",
+      "type": "object",
+      "properties": {
+        "channels": {
+          "type": "array",
+          "description": "Bounded list of up to 10 public contact channel entries."
+        },
+        "updatedBy": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "UID of the admin user who last updated contact channels."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["channels", "updatedBy", "createdAt", "updatedAt"]
+    },
+    "ProjectItem": {
+      "title": "ProjectItem",
+      "description": "Technology portfolio project item rendered as a 9:16 card and detailed modal.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "number": {
+          "type": "string",
+          "maxLength": 16
+        },
+        "slug": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 180
+        },
+        "category": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "year": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "shortDescription": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "problemStatement": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "solution": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "contribution": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "features": {
+          "type": "array"
+        },
+        "technologies": {
+          "type": "array"
+        },
+        "coverImage": {
+          "type": "string",
+          "maxLength": 512
+        },
+        "coverFitMode": {
+          "type": "string",
+          "enum": ["cover", "contain"]
+        },
+        "gallery": {
+          "type": "array"
+        },
+        "documentUrl": {
+          "type": "string",
+          "maxLength": 1024
+        },
+        "documentLabel": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "sortOrder": {
+          "type": "number"
+        },
+        "isPublished": {
+          "type": "boolean"
+        },
+        "isDeleted": {
+          "type": "boolean"
+        },
+        "ownerUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "number",
+        "slug",
+        "title",
+        "category",
+        "shortDescription",
+        "problemStatement",
+        "solution",
+        "contribution",
+        "features",
+        "technologies",
+        "coverImage",
+        "gallery",
+        "documentUrl",
+        "documentLabel",
+        "sortOrder",
+        "isPublished",
+        "isDeleted",
+        "ownerUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CreativeWorkItem": {
+      "title": "CreativeWorkItem",
+      "description": "Graphic design, video editing, or digital content creation showcase card.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 180
+        },
+        "category": {
+          "type": "string",
+          "enum": ["Graphic Design", "Video Editing", "Content Creation", "PKKMB PDD"]
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 1500
+        },
+        "year": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "aspectClass": {
+          "type": "string",
+          "enum": ["tall", "square", "wide"]
+        },
+        "coverImage": {
+          "type": "string",
+          "maxLength": 512
+        },
+        "images": {
+          "type": "array"
+        },
+        "workUrl": {
+          "type": "string",
+          "maxLength": 1024
+        },
+        "sortOrder": {
+          "type": "number"
+        },
+        "isPublished": {
+          "type": "boolean"
+        },
+        "isDeleted": {
+          "type": "boolean"
+        },
+        "ownerUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "category",
+        "description",
+        "aspectClass",
+        "coverImage",
+        "images",
+        "workUrl",
+        "sortOrder",
+        "isPublished",
+        "isDeleted",
+        "ownerUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AchievementMediaItem": {
+      "title": "AchievementMediaItem",
+      "description": "Certificate or achievement visual media attachment override.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "images": {
+          "type": "array"
+        },
+        "isPublished": {
+          "type": "boolean"
+        },
+        "ownerUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "images", "isPublished", "ownerUid", "createdAt", "updatedAt"]
+    },
+    "PortfolioMediaAsset": {
+      "title": "PortfolioMediaAsset",
+      "description": "Compressed image asset stored once per upload and referenced via media://<mediaId>.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "dataUrl": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 450000
+        },
+        "mimeType": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "isPublic": {
+          "type": "boolean"
+        },
+        "ownerUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "dataUrl", "mimeType", "isPublic", "ownerUid", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/siteConfig/profile": {
+      "schema": { "$ref": "#/entities/SiteProfileConfig" },
+      "description": "Public profile photo URL, crop transform, and CV download link."
+    },
+    "/siteConfig/contact": {
+      "schema": { "$ref": "#/entities/SiteContactConfig" },
+      "description": "Public contact links displayed in the Contact section."
+    },
+    "/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/ProjectItem" },
+      "description": "Technology portfolio project documents."
+    },
+    "/creativeWorks/{workId}": {
+      "schema": { "$ref": "#/entities/CreativeWorkItem" },
+      "description": "Creative portfolio work documents."
+    },
+    "/achievements/{achievementId}": {
+      "schema": { "$ref": "#/entities/AchievementMediaItem" },
+      "description": "Achievement and certificate image overrides."
+    },
+    "/portfolioMedia/{mediaId}": {
+      "schema": { "$ref": "#/entities/PortfolioMediaAsset" },
+      "description": "Compressed uploaded image documents referenced by portfolio items."
+    }
+  }
+}

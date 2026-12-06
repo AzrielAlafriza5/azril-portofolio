@@ -17,6 +17,7 @@ import { Lightbox } from './components/Lightbox';
 import { CvModal } from './components/CvModal';
 import { PinModal } from './components/PinModal';
 import { EditorPage, EditorTab } from './components/EditorPage';
+import { HoneybeeOverlay3D } from './components/HoneybeeOverlay3D';
 import { GalleryImage, ProjectItem } from './types/portfolio';
 
 const trackedSectionIds = [
@@ -213,6 +214,9 @@ function PortfolioAppContent() {
 
       <LoadingScreen />
       <CustomCursor />
+      <HoneybeeOverlay3D
+        hidden={Boolean(selectedProject) || lightboxState.isOpen || cvModalOpen || pinModalOpen}
+      />
       <Navbar
         activeSection={activeSection}
         onSelectSection={handleSelectSection}

@@ -4,12 +4,16 @@ import {
   ArrowLeft,
   ArrowUp,
   Check,
+  Cloud,
+  CloudOff,
   Copy,
   ImagePlus,
-  Info,
   Lock,
+  LogIn,
+  LogOut,
   Pencil,
   Plus,
+  RefreshCw,
   RotateCcw,
   RotateCw,
   Star,
@@ -17,6 +21,7 @@ import {
   Upload,
 } from 'lucide-react';
 import { usePortfolioMedia } from '../context/PortfolioMediaContext';
+import { ADMIN_EMAIL } from '../firebase';
 import {
   CreativeCategory,
   GalleryImage,
@@ -25,6 +30,7 @@ import {
   MediaKind,
 } from '../types/portfolio';
 import { getImageRenderProps } from '../utils/imageStyle';
+import { readAndCompressImageFile } from '../utils/mediaCompression';
 
 export type EditorTab = 'projects' | 'creative' | 'achievements' | 'profile' | 'contact';
 
@@ -74,15 +80,14 @@ function ImagePreviewEditor({
 
   const renderProps = getImageRenderProps(transform, fitMode);
 
-  const handleFileChange = (file: File | undefined) => {
+  const handleFileChange = async (file: File | undefined) => {
     if (!file || !onChangeSrc) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        onChangeSrc(reader.result);
-      }
-    };
-    reader.readAsDataURL(file);
+    try {
+      const compressed = await readAndCompressImageFile(file);
+      onChangeSrc(compressed);
+    } catch {
+      // Ignore invalid file read
+    }
   };
 
   return (
@@ -310,6 +315,13 @@ export function EditorPage({
     creativeWorks,
     contactChannels,
     hasLocalOverrides,
+    user,
+    isAdminSignedIn,
+    cloudSyncState,
+    cloudError,
+    signInAdminWithGoogle,
+    signOutAdmin,
+    syncLocalToCloud,
     updateProfileMedia,
     addProject,
     updateProject,
@@ -376,15 +388,37 @@ export function EditorPage({
     window.setTimeout(() => setStatusNotice(''), 3000);
   };
 
-  const handleFilePreview = (file: File | undefined, onLoaded: (dataUrl: string) => void) => {
+  const [authLoading, setAuthLoading] = useState(false);
+
+  const handleFilePreview = async (file: File | undefined, onLoaded: (dataUrl: string) => void) => {
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        onLoaded(reader.result);
-      }
-    };
-    reader.readAsDataURL(file);
+    try {
+      const compressed = await readAndCompressImageFile(file);
+      onLoaded(compressed);
+    } catch {
+      // Ignore invalid file read
+    }
+  };
+
+  const handleAdminGoogleLogin = async () => {
+    setAuthLoading(true);
+    try {
+      await signInAdminWithGoogle();
+      notify('Berhasil masuk ke Firebase Cloud sebagai admin.');
+    } catch {
+      notify('Gagal masuk dengan Google. Pastikan pop-up diizinkan oleh browser.');
+    } finally {
+      setAuthLoading(false);
+    }
+  };
+
+  const handleSyncLocal = async () => {
+    try {
+      await syncLocalToCloud();
+      notify('Seluruh perubahan lokal berhasil disinkronkan ke database Firebase.');
+    } catch {
+      notify('Gagal menyinkronkan data lokal ke Firebase.');
+    }
   };
 
   const resetDraft = () => {
@@ -672,19 +706,79 @@ export function EditorPage({
       </header>
 
       <main className="relative z-10 mx-auto max-w-6xl px-6 py-8">
-        {/* Storage Explanation Banner */}
-        <div className="liquid-glass flex items-start gap-3 rounded-xl p-4 text-xs leading-relaxed text-[#A1AA9B]">
-          <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#B5D45D]" />
-          <div>
-            <p className="font-medium text-[#DCECB8]">
-              Studio Editor Terproteksi PIN · Penyimpanan Lokal Browser & Vercel
-            </p>
-            <p className="mt-1">
-              Hanya pemilik PIN yang dapat membuka halaman ini. Pengunjung website hanya dapat
-              melihat portofolio tanpa tombol edit. Penambahan proyek, karya kreatif, foto, dan
-              pengaturan pratinjau tersimpan di{' '}
-              <code className="font-mono text-[#F5F7EF]">localStorage</code> perangkat ini.
-            </p>
+        {/* Firebase Cloud Sync & Admin Auth Banner */}
+        <div className="liquid-glass flex flex-col justify-between gap-4 rounded-2xl p-5 sm:flex-row sm:items-center">
+          <div className="flex items-start gap-3">
+            <div className="liquid-glass-subtle flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-[#B5D45D]">
+              {isAdminSignedIn ? (
+                <Cloud className="h-5 w-5" />
+              ) : (
+                <CloudOff className="h-5 w-5 text-[#A1AA9B]" />
+              )}
+            </div>
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="font-display text-sm font-bold text-[#F5F7EF]">
+                  {isAdminSignedIn
+                    ? 'Database Firebase Cloud Aktif'
+                    : 'Sinkronisasi Cloud Belum Terhubung'}
+                </p>
+                {isAdminSignedIn && (
+                  <span className="font-mono text-[11px] text-[#B5D45D]">
+                    {cloudSyncState === 'saving'
+                      ? 'Menyimpan ke cloud...'
+                      : cloudSyncState === 'synced'
+                        ? 'Tersimpan otomatis'
+                        : 'Siap menyimpan'}
+                  </span>
+                )}
+              </div>
+              <p className="mt-1 text-xs leading-relaxed text-[#A1AA9B]">
+                {isAdminSignedIn
+                  ? `Terhubung sebagai ${user?.email}. Setiap foto, dokumen, dan proyek yang Anda simpan langsung terbaca di semua perangkat dan link publik.`
+                  : user && !isAdminSignedIn
+                    ? `Akun saat ini (${user.email ?? 'tidak dikenal'}) bukan admin utama (${ADMIN_EMAIL}). Silakan masuk dengan akun admin agar perubahan tersimpan ke Firebase.`
+                    : `Masuk dengan akun Google admin (${ADMIN_EMAIL}) agar setiap unggahan foto dan link dokumentasi tersimpan permanen di Firebase dan tampil untuk semua pengunjung.`}
+              </p>
+              {cloudError && (
+                <p className="mt-1.5 text-xs font-medium text-red-400">{cloudError}</p>
+              )}
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            {isAdminSignedIn && hasLocalOverrides && (
+              <button
+                type="button"
+                onClick={handleSyncLocal}
+                disabled={cloudSyncState === 'saving'}
+                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-[#B5D45D] px-3.5 py-2 text-xs font-semibold text-[#101510] hover:bg-[#DCECB8] disabled:opacity-50"
+              >
+                <RefreshCw className="h-3.5 w-3.5" />
+                <span>Sinkronkan Draft Lokal ke Cloud</span>
+              </button>
+            )}
+
+            {!isAdminSignedIn ? (
+              <button
+                type="button"
+                onClick={handleAdminGoogleLogin}
+                disabled={authLoading}
+                className="inline-flex min-h-[40px] items-center gap-2 rounded-lg bg-[#B5D45D] px-4 py-2 text-xs font-semibold text-[#101510] hover:bg-[#DCECB8] disabled:opacity-50"
+              >
+                <LogIn className="h-3.5 w-3.5" />
+                <span>{authLoading ? 'Menghubungkan...' : 'Masuk Google Admin'}</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => void signOutAdmin()}
+                className="liquid-glass-subtle liquid-glass-interactive inline-flex min-h-[38px] items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-medium text-[#A1AA9B] hover:text-[#F5F7EF]"
+              >
+                <LogOut className="h-3.5 w-3.5" />
+                <span>Keluar Google</span>
+              </button>
+            )}
           </div>
         </div>
 

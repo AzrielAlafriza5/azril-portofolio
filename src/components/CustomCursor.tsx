@@ -5,6 +5,7 @@ export function CustomCursor() {
   const ringRef = useRef<HTMLDivElement>(null);
   const [enabled, setEnabled] = useState(false);
   const [hoveringInteractive, setHoveringInteractive] = useState(false);
+  const hoveringRef = useRef(false);
 
   useEffect(() => {
     const isTouch = window.matchMedia('(pointer: coarse)').matches;
@@ -32,14 +33,17 @@ export function CustomCursor() {
       const interactive = Boolean(
         target?.closest('a, button, input, textarea, [role="button"], [data-cursor="interactive"]')
       );
-      setHoveringInteractive(interactive);
+      if (interactive !== hoveringRef.current) {
+        hoveringRef.current = interactive;
+        setHoveringInteractive(interactive);
+      }
     };
 
     const tick = () => {
       ringX += (mouseX - ringX) * 0.18;
       ringY += (mouseY - ringY) * 0.18;
       if (ringRef.current) {
-        const offset = hoveringInteractive ? 20 : 14;
+        const offset = hoveringRef.current ? 20 : 14;
         ringRef.current.style.transform = `translate3d(${ringX - offset}px, ${ringY - offset}px, 0)`;
       }
       rafId = requestAnimationFrame(tick);
@@ -52,7 +56,7 @@ export function CustomCursor() {
       window.removeEventListener('mousemove', handleMove);
       cancelAnimationFrame(rafId);
     };
-  }, [hoveringInteractive]);
+  }, []);
 
   if (!enabled) return null;
 

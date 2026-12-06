@@ -1,0 +1,302 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isAdmin() {
+      return isSignedIn() &&
+        request.auth.token.email_verified == true &&
+        (
+          request.auth.token.email == 'azrilalafriza5@gmail.com' ||
+          exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+        );
+    }
+
+    function isBoundedList(listVal, maxItems) {
+      return listVal is list && listVal.size() <= maxItems;
+    }
+
+    function isValidProfileConfig(data) {
+      return data.keys().hasAll(['profileImage', 'cvUrl', 'updatedBy', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['profileImage', 'profileTransform', 'cvUrl', 'updatedBy', 'createdAt', 'updatedAt']) &&
+        data.profileImage is string && data.profileImage.size() <= 512 &&
+        data.cvUrl is string && data.cvUrl.size() <= 1024 &&
+        (!data.keys().hasAny(['profileTransform']) || data.profileTransform is map) &&
+        data.updatedBy is string && data.updatedBy.size() <= 128 &&
+        data.updatedBy == request.auth.uid &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidContactConfig(data) {
+      return data.keys().hasAll(['channels', 'updatedBy', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['channels', 'updatedBy', 'createdAt', 'updatedAt']) &&
+        isBoundedList(data.channels, 10) &&
+        (data.channels.size() == 0 || data.channels[0] is map) &&
+        data.updatedBy is string && data.updatedBy.size() <= 128 &&
+        data.updatedBy == request.auth.uid &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidProject(data) {
+      return data.keys().hasAll([
+          'id', 'number', 'slug', 'title', 'category', 'shortDescription',
+          'problemStatement', 'solution', 'contribution', 'features', 'technologies',
+          'coverImage', 'gallery', 'documentUrl', 'documentLabel',
+          'sortOrder', 'isPublished', 'isDeleted', 'ownerUid', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'number', 'slug', 'title', 'category', 'year', 'shortDescription',
+          'problemStatement', 'solution', 'contribution', 'features', 'technologies',
+          'coverImage', 'coverFitMode', 'gallery', 'documentUrl', 'documentLabel',
+          'sortOrder', 'isPublished', 'isDeleted', 'ownerUid', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        data.number is string && data.number.size() <= 16 &&
+        data.slug is string && data.slug.size() <= 128 &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 180 &&
+        data.category is string && data.category.size() >= 1 && data.category.size() <= 120 &&
+        (!data.keys().hasAny(['year']) || (data.year is string && data.year.size() <= 32)) &&
+        data.shortDescription is string && data.shortDescription.size() <= 600 &&
+        data.problemStatement is string && data.problemStatement.size() <= 2000 &&
+        data.solution is string && data.solution.size() <= 2000 &&
+        data.contribution is string && data.contribution.size() <= 2000 &&
+        isBoundedList(data.features, 20) &&
+        (data.features.size() == 0 || data.features[0] is string) &&
+        isBoundedList(data.technologies, 20) &&
+        (data.technologies.size() == 0 || data.technologies[0] is string) &&
+        data.coverImage is string && data.coverImage.size() <= 512 &&
+        (!data.keys().hasAny(['coverFitMode']) || data.coverFitMode in ['cover', 'contain']) &&
+        isBoundedList(data.gallery, 20) &&
+        (data.gallery.size() == 0 || data.gallery[0] is map) &&
+        data.documentUrl is string && data.documentUrl.size() <= 1024 &&
+        data.documentLabel is string && data.documentLabel.size() <= 120 &&
+        data.sortOrder is number &&
+        data.isPublished is bool &&
+        data.isDeleted is bool &&
+        data.ownerUid is string && data.ownerUid.size() <= 128 &&
+        data.ownerUid == request.auth.uid &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCreativeWork(data) {
+      return data.keys().hasAll([
+          'id', 'title', 'category', 'description', 'aspectClass',
+          'coverImage', 'images', 'workUrl', 'sortOrder',
+          'isPublished', 'isDeleted', 'ownerUid', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'title', 'category', 'description', 'year', 'aspectClass',
+          'coverImage', 'images', 'workUrl', 'sortOrder',
+          'isPublished', 'isDeleted', 'ownerUid', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 180 &&
+        data.category in ['Graphic Design', 'Video Editing', 'Content Creation', 'PKKMB PDD'] &&
+        data.description is string && data.description.size() <= 1500 &&
+        (!data.keys().hasAny(['year']) || (data.year is string && data.year.size() <= 32)) &&
+        data.aspectClass in ['tall', 'square', 'wide'] &&
+        data.coverImage is string && data.coverImage.size() <= 512 &&
+        isBoundedList(data.images, 20) &&
+        (data.images.size() == 0 || data.images[0] is map) &&
+        data.workUrl is string && data.workUrl.size() <= 1024 &&
+        data.sortOrder is number &&
+        data.isPublished is bool &&
+        data.isDeleted is bool &&
+        data.ownerUid is string && data.ownerUid.size() <= 128 &&
+        data.ownerUid == request.auth.uid &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAchievement(data) {
+      return data.keys().hasAll(['id', 'images', 'isPublished', 'ownerUid', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'images', 'isPublished', 'ownerUid', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        isBoundedList(data.images, 20) &&
+        (data.images.size() == 0 || data.images[0] is map) &&
+        data.isPublished is bool &&
+        data.ownerUid is string && data.ownerUid.size() <= 128 &&
+        data.ownerUid == request.auth.uid &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidMediaAsset(data) {
+      return data.keys().hasAll(['id', 'dataUrl', 'mimeType', 'isPublic', 'ownerUid', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'dataUrl', 'mimeType', 'isPublic', 'ownerUid', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        data.dataUrl is string && data.dataUrl.size() >= 1 && data.dataUrl.size() <= 450000 &&
+        data.mimeType is string && data.mimeType.size() <= 64 &&
+        data.isPublic is bool &&
+        data.ownerUid is string && data.ownerUid.size() <= 128 &&
+        data.ownerUid == request.auth.uid &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // Connection test sentinel doc
+    match /test/connection {
+      allow get: if true;
+      allow list, write: if false;
+    }
+
+    // Admin registry (read own doc only; never client-writable)
+    match /admins/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+      allow list, create, update, delete: if false;
+    }
+
+    // Public site configuration docs
+    match /siteConfig/profile {
+      allow get: if true;
+      allow list, delete: if false;
+      allow create: if isAdmin() &&
+        isValidProfileConfig(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() &&
+        isValidProfileConfig(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'profileImage', 'profileTransform', 'cvUrl', 'updatedBy', 'updatedAt'
+        ]);
+    }
+
+    match /siteConfig/contact {
+      allow get: if true;
+      allow list, delete: if false;
+      allow create: if isAdmin() &&
+        isValidContactConfig(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() &&
+        isValidContactConfig(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'channels', 'updatedBy', 'updatedAt'
+        ]);
+    }
+
+    // Technology portfolio projects
+    match /projects/{projectId} {
+      allow get: if isValidId(projectId) && (isAdmin() || (resource != null && existing().isPublished == true));
+      allow list: if resource.data.isPublished == true || isAdmin();
+      allow create: if isAdmin() &&
+        isValidId(projectId) &&
+        isValidProject(incoming()) &&
+        incoming().id == projectId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() &&
+        isValidId(projectId) &&
+        isValidProject(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'number', 'slug', 'title', 'category', 'year', 'shortDescription',
+          'problemStatement', 'solution', 'contribution', 'features', 'technologies',
+          'coverImage', 'coverFitMode', 'gallery', 'documentUrl', 'documentLabel',
+          'sortOrder', 'isPublished', 'isDeleted', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(projectId);
+    }
+
+    // Creative portfolio works
+    match /creativeWorks/{workId} {
+      allow get: if isValidId(workId) && (isAdmin() || (resource != null && existing().isPublished == true));
+      allow list: if resource.data.isPublished == true || isAdmin();
+      allow create: if isAdmin() &&
+        isValidId(workId) &&
+        isValidCreativeWork(incoming()) &&
+        incoming().id == workId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() &&
+        isValidId(workId) &&
+        isValidCreativeWork(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'category', 'description', 'year', 'aspectClass',
+          'coverImage', 'images', 'workUrl', 'sortOrder',
+          'isPublished', 'isDeleted', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(workId);
+    }
+
+    // Achievement certificate media overrides
+    match /achievements/{achievementId} {
+      allow get: if isValidId(achievementId) && (isAdmin() || (resource != null && existing().isPublished == true));
+      allow list: if resource.data.isPublished == true || isAdmin();
+      allow create: if isAdmin() &&
+        isValidId(achievementId) &&
+        isValidAchievement(incoming()) &&
+        incoming().id == achievementId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() &&
+        isValidId(achievementId) &&
+        isValidAchievement(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'images', 'isPublished', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(achievementId);
+    }
+
+    // Compressed uploaded image documents
+    match /portfolioMedia/{mediaId} {
+      allow get: if isValidId(mediaId) && (isAdmin() || (resource != null && existing().isPublic == true));
+      allow list: if isAdmin();
+      allow create: if isAdmin() &&
+        isValidId(mediaId) &&
+        isValidMediaAsset(incoming()) &&
+        incoming().id == mediaId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() &&
+        isValidId(mediaId) &&
+        isValidMediaAsset(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'dataUrl', 'mimeType', 'isPublic', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(mediaId);
+    }
+  }
+}
