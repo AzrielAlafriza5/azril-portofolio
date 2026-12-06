@@ -63,9 +63,9 @@ export function HeroSculpture3D() {
 
     const getCameraZ = (w: number, h: number) => {
       const aspect = w / Math.max(h, 1);
-      if (aspect < 0.85) return 7.4;
-      if (aspect < 1.1) return 6.6;
-      return 5.8;
+      if (aspect < 0.85) return 8.9;
+      if (aspect < 1.1) return 8.1;
+      return 7.35;
     };
 
     const camera = new THREE.PerspectiveCamera(36, initWidth / Math.max(initHeight, 1), 0.1, 100);
@@ -228,7 +228,7 @@ export function HeroSculpture3D() {
       { pos: new THREE.Vector3(-1.28, 0.05, -0.42), rot: new THREE.Euler(0.3, 0.8, 0.5), speed: 0.9 },
       { pos: new THREE.Vector3(1.18, 0.22, 0.55), rot: new THREE.Euler(0.4, 0.2, 0.7), speed: 0.8 },
       { pos: new THREE.Vector3(1.88, -0.62, 0.85), rot: new THREE.Euler(0.7, 0.5, 0.1), speed: 0.65 },
-      { pos: new THREE.Vector3(-0.35, -1.68, 0.95), rot: new THREE.Euler(0.2, 0.9, 0.4), speed: 0.75 },
+      { pos: new THREE.Vector3(-0.35, -1.48, 0.95), rot: new THREE.Euler(0.2, 0.9, 0.4), speed: 0.75 },
     ];
 
     const orbitNodes = nodeConfigs.map((cfg) => {
