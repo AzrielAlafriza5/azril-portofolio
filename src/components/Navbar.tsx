@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from 'motion/react';
 
 interface NavbarProps {
   activeSection: string;
+  onSelectSection: (id: string) => void;
   onLogoClick: () => void;
 }
 
@@ -15,13 +16,13 @@ const navLinks = [
   { id: 'keahlian', label: 'Keahlian' },
 ];
 
-export function Navbar({ activeSection, onLogoClick }: NavbarProps) {
+export function Navbar({ activeSection, onSelectSection, onLogoClick }: NavbarProps) {
   const [scrolled, setScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
 
   useEffect(() => {
     const onScroll = () => {
-      setScrolled(window.scrollY > 32);
+      setScrolled(window.scrollY > 24);
     };
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
@@ -30,13 +31,14 @@ export function Navbar({ activeSection, onLogoClick }: NavbarProps) {
 
   const handleNavClick = (id: string) => {
     setMobileOpen(false);
+    onSelectSection(id);
     if (id === 'beranda') {
       window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
     }
     const el = document.getElementById(id);
     if (el) {
-      el.scrollIntoView({ behavior: 'smooth' });
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
   };
 
@@ -44,7 +46,7 @@ export function Navbar({ activeSection, onLogoClick }: NavbarProps) {
     <header
       className={`fixed top-0 right-0 left-0 z-40 transition-all duration-300 ${
         scrolled
-          ? 'liquid-glass border-x-0 border-t-0'
+          ? 'liquid-glass-header'
           : 'border-b border-transparent bg-transparent'
       }`}
     >
@@ -73,19 +75,20 @@ export function Navbar({ activeSection, onLogoClick }: NavbarProps) {
               <a
                 key={item.id}
                 href={`#${item.id}`}
+                aria-current={isActive ? 'page' : undefined}
                 onClick={(e) => {
                   e.preventDefault();
                   handleNavClick(item.id);
                 }}
-                className={`relative py-1 text-sm font-medium whitespace-nowrap shrink-0 transition-colors duration-200 ${
+                className={`relative py-1 text-sm whitespace-nowrap shrink-0 transition-colors duration-200 ${
                   isActive
-                    ? 'text-[#B5D45D]'
-                    : 'text-[#A1AA9B] hover:text-[#F5F7EF]'
+                    ? 'font-semibold text-[#B5D45D] drop-shadow-[0_0_10px_rgba(181,212,93,0.45)]'
+                    : 'font-medium text-[#A1AA9B] hover:text-[#F5F7EF]'
                 }`}
               >
                 {item.label}
                 <span
-                  className={`absolute right-0 -bottom-0.5 left-0 h-[2px] origin-left bg-[#B5D45D] transition-transform duration-200 ${
+                  className={`absolute right-0 -bottom-0.5 left-0 h-[2px] origin-left rounded-full bg-[#B5D45D] transition-transform duration-200 ${
                     isActive ? 'scale-x-100' : 'scale-x-0'
                   }`}
                 />
@@ -98,13 +101,14 @@ export function Navbar({ activeSection, onLogoClick }: NavbarProps) {
         <div className="flex items-center gap-3 shrink-0">
           <a
             href="#kontak"
+            aria-current={activeSection === 'kontak' ? 'page' : undefined}
             onClick={(e) => {
               e.preventDefault();
               handleNavClick('kontak');
             }}
-            className={`hidden min-h-[40px] items-center justify-center rounded-lg px-4 py-2 text-sm font-semibold whitespace-nowrap shrink-0 transition-colors duration-200 md:inline-flex ${
+            className={`hidden min-h-[40px] items-center justify-center rounded-lg px-4 py-2 text-sm font-semibold whitespace-nowrap shrink-0 transition-all duration-200 md:inline-flex ${
               activeSection === 'kontak'
-                ? 'bg-[#84CC16] text-[#101510]'
+                ? 'bg-[#84CC16] text-[#101510] ring-2 ring-[#DCECB8]/70 shadow-[0_0_20px_rgba(132,204,22,0.45)]'
                 : 'bg-[#B5D45D] text-[#101510] hover:bg-[#DCECB8]'
             }`}
           >

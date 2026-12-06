@@ -17,7 +17,7 @@ function getCategoryIcon(id: string) {
 
 export function Skills() {
   return (
-    <section id="keahlian" className="relative scroll-mt-16 border-t border-[#343D30] py-20 lg:py-24">
+    <section id="keahlian" className="relative scroll-mt-20 border-t border-[#343D30] py-20 lg:py-24">
       <div className="mx-auto max-w-7xl px-6 lg:px-10">
         <div>
           <p className="font-mono text-xs font-medium tracking-widest text-[#B5D45D]">

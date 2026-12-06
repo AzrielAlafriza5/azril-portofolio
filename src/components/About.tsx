@@ -19,7 +19,7 @@ export function About({ canEdit = false, onOpenEditor }: AboutProps) {
   return (
     <section
       id="tentang-saya"
-      className="relative scroll-mt-16 border-t border-[#343D30] py-6 lg:py-8"
+      className="relative scroll-mt-20 border-t border-[#343D30] py-6 lg:py-8"
     >
       <div className="mx-auto max-w-7xl px-6 lg:px-10">
         <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-12 lg:gap-10">

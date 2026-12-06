@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { PortfolioMediaProvider, usePortfolioMedia } from './context/PortfolioMediaContext';
 import { LoadingScreen } from './components/LoadingScreen';
 import { CustomCursor } from './components/CustomCursor';
@@ -19,11 +19,12 @@ import { PinModal } from './components/PinModal';
 import { EditorPage, EditorTab } from './components/EditorPage';
 import { GalleryImage, ProjectItem } from './types/portfolio';
 
-const sectionIds = [
+const trackedSectionIds = [
   'beranda',
   'tentang-saya',
   'pengalaman',
   'portofolio',
+  'karya-kreatif',
   'keahlian',
   'kontak',
 ];
@@ -85,26 +86,62 @@ function PortfolioAppContent() {
     title: '',
   });
 
+  const manualNavUntilRef = useRef(0);
+
   useEffect(() => {
     if (isEditorOpen) return;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          if (entry.isIntersecting) {
-            setActiveSection(entry.target.id);
-          }
+
+    let rafId = 0;
+
+    const updateActiveSection = () => {
+      if (Date.now() < manualNavUntilRef.current) return;
+
+      const scrollY = window.scrollY;
+      if (scrollY < 100) {
+        setActiveSection('beranda');
+        return;
+      }
+
+      const reachedBottom =
+        window.innerHeight + scrollY >= document.documentElement.scrollHeight - 40;
+      if (reachedBottom) {
+        setActiveSection('kontak');
+        return;
+      }
+
+      const headerThreshold = 150;
+      let current = 'beranda';
+      for (const id of trackedSectionIds) {
+        const el = document.getElementById(id);
+        if (!el) continue;
+        const rect = el.getBoundingClientRect();
+        if (rect.top <= headerThreshold) {
+          current = id === 'karya-kreatif' ? 'portofolio' : id;
         }
-      },
-      { rootMargin: '-40% 0px -45% 0px', threshold: 0.05 }
-    );
+      }
+      setActiveSection(current);
+    };
 
-    for (const id of sectionIds) {
-      const el = document.getElementById(id);
-      if (el) observer.observe(el);
-    }
+    const onScrollOrResize = () => {
+      cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(updateActiveSection);
+    };
 
-    return () => observer.disconnect();
+    updateActiveSection();
+    window.addEventListener('scroll', onScrollOrResize, { passive: true });
+    window.addEventListener('resize', onScrollOrResize, { passive: true });
+
+    return () => {
+      cancelAnimationFrame(rafId);
+      window.removeEventListener('scroll', onScrollOrResize);
+      window.removeEventListener('resize', onScrollOrResize);
+    };
   }, [isEditorOpen]);
+
+  const handleSelectSection = (id: string) => {
+    setActiveSection(id);
+    manualNavUntilRef.current = Date.now() + 900;
+  };
 
   const selectedProject: ProjectItem | null =
     projects.find((p) => p.id === selectedProjectId) ?? null;
@@ -176,7 +213,11 @@ function PortfolioAppContent() {
 
       <LoadingScreen />
       <CustomCursor />
-      <Navbar activeSection={activeSection} onLogoClick={handleLogoClick} />
+      <Navbar
+        activeSection={activeSection}
+        onSelectSection={handleSelectSection}
+        onLogoClick={handleLogoClick}
+      />
 
       <main className="relative z-10">
         <Hero onOpenCvModal={() => setCvModalOpen(true)} />

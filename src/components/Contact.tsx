@@ -35,7 +35,7 @@ export function Contact({ canEdit = false, onOpenEditor }: ContactProps) {
     contactChannels.find((c) => Boolean(c.url));
 
   return (
-    <section id="kontak" className="relative scroll-mt-16 border-t border-[#343D30] py-20 lg:py-24">
+    <section id="kontak" className="relative scroll-mt-20 border-t border-[#343D30] py-20 lg:py-24">
       <div className="mx-auto max-w-7xl px-6 lg:px-10">
         <div className="grid grid-cols-1 gap-12 lg:grid-cols-12">
           {/* Left Callout */}

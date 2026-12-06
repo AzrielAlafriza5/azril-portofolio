@@ -50,18 +50,18 @@ export function CreativeWorks({
   return (
     <section
       id="karya-kreatif"
-      className="relative scroll-mt-16 border-t border-[#343D30] py-20 lg:py-24"
+      className="relative scroll-mt-20 border-t border-[#343D30] py-12 lg:py-14"
     >
       <div className="mx-auto max-w-7xl px-6 lg:px-10">
-        <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
+        <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
           <div>
             <p className="font-mono text-xs font-medium tracking-widest text-[#B5D45D]">
               Portofolio Desain Grafis & Multimedia
             </p>
-            <h2 className="mt-3 font-display text-3xl font-bold tracking-tight text-[#F5F7EF] sm:text-4xl">
+            <h2 className="mt-2 font-display text-2xl font-bold tracking-tight text-[#F5F7EF] sm:text-3xl">
               Creativity Beyond Code.
             </h2>
-            <p className="mt-3 max-w-2xl text-sm leading-relaxed text-[#A1AA9B] sm:text-base">
+            <p className="mt-2 max-w-2xl text-xs leading-relaxed text-[#A1AA9B] sm:text-sm">
               Ruang kurasi karya visual, desain publikasi, penyuntingan video UMKM, dan produksi
               konten digital dalam tampilan kartu rasio 9:16 yang rapi.
             </p>
@@ -83,7 +83,7 @@ export function CreativeWorks({
         <div
           role="tablist"
           aria-label="Filter karya kreatif"
-          className="liquid-glass-subtle mt-8 flex flex-wrap items-center gap-1.5 rounded-xl p-1.5 sm:w-fit"
+          className="liquid-glass-subtle mt-5 flex flex-wrap items-center gap-1 rounded-xl p-1 sm:w-fit"
         >
           {categories.map((cat) => (
             <button
@@ -92,7 +92,7 @@ export function CreativeWorks({
               role="tab"
               aria-selected={selectedCategory === cat}
               onClick={() => setSelectedCategory(cat)}
-              className={`min-h-[38px] rounded-lg px-3.5 py-1.5 text-xs font-medium whitespace-nowrap transition-colors ${
+              className={`min-h-[34px] rounded-lg px-3 py-1 text-xs font-medium whitespace-nowrap transition-colors ${
                 selectedCategory === cat
                   ? 'bg-[#B5D45D] text-[#101510]'
                   : 'text-[#A1AA9B] hover:text-[#F5F7EF]'
@@ -103,8 +103,8 @@ export function CreativeWorks({
           ))}
         </div>
 
-        {/* Uniform Neat 9:16 Portrait Cards Grid */}
-        <div className="mt-10 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        {/* Compact Responsive 9:16 Portrait Cards Grid */}
+        <div className="mt-6 grid grid-cols-2 gap-3.5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 xl:gap-4">
           {filtered.map((work, idx) => {
             const Icon = getCategoryIcon(work.category);
             const hasImage = Boolean(work.coverImage) && !failedImages[work.id];
@@ -118,7 +118,7 @@ export function CreativeWorks({
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true, margin: '-50px' }}
                 transition={{ duration: 0.45, delay: Math.min(idx * 0.05, 0.25) }}
-                className="liquid-glass liquid-glass-interactive group relative flex aspect-[9/16] w-full flex-col justify-between overflow-hidden rounded-2xl"
+                className="liquid-glass liquid-glass-interactive group relative flex aspect-[9/16] w-full flex-col justify-between overflow-hidden rounded-xl"
               >
                 {/* Full-bleed 9:16 Visual */}
                 <button
@@ -140,48 +140,48 @@ export function CreativeWorks({
                       className={`h-full w-full transition-transform duration-500 group-hover:scale-[1.03] ${renderProps.objectClass}`}
                     />
                   ) : (
-                    <div className="flex h-full w-full flex-col items-center justify-center bg-[radial-gradient(circle_at_top,rgba(181,212,93,0.12),rgba(16,21,16,0.92)_75%)] p-6 pb-28 text-center">
-                      <div className="liquid-glass-subtle flex h-12 w-12 items-center justify-center rounded-xl text-[#B5D45D]">
-                        <Icon className="h-5 w-5" />
+                    <div className="flex h-full w-full flex-col items-center justify-center bg-[radial-gradient(circle_at_top,rgba(181,212,93,0.12),rgba(16,21,16,0.92)_75%)] p-4 pb-24 text-center">
+                      <div className="liquid-glass-subtle flex h-10 w-10 items-center justify-center rounded-xl text-[#B5D45D]">
+                        <Icon className="h-4 w-4" />
                       </div>
-                      <p className="mt-4 font-mono text-[11px] tracking-wider text-[#B5D45D]">
+                      <p className="mt-2.5 font-mono text-[10px] tracking-wider text-[#B5D45D]">
                         {work.category}
                       </p>
-                      <p className="mt-1.5 font-display text-sm font-semibold text-[#F5F7EF]">
-                        Arsip Karya Visual
+                      <p className="mt-1 font-display text-xs font-semibold text-[#F5F7EF]">
+                        Arsip Karya
                       </p>
                     </div>
                   )}
                 </button>
 
                 {/* Top Subtle Scrim + Metadata */}
-                <div className="pointer-events-none relative z-10 flex items-center justify-between gap-2 bg-gradient-to-b from-[#101510]/85 via-[#101510]/40 to-transparent px-4 pt-4 pb-8">
-                  <span className="font-mono text-[11px] font-medium text-[#B5D45D]">
+                <div className="pointer-events-none relative z-10 flex items-center justify-between gap-1.5 bg-gradient-to-b from-[#101510]/85 via-[#101510]/35 to-transparent px-3 pt-2.5 pb-5">
+                  <span className="line-clamp-1 font-mono text-[10px] font-medium text-[#B5D45D]">
                     {work.category}
                   </span>
-                  <div className="flex items-center gap-1.5 font-mono text-[11px] tabular-nums text-[#DCECB8]">
-                    {work.year && <span>{work.year}</span>}
-                    {work.year && work.images.length > 0 && <span aria-hidden="true">·</span>}
-                    {work.images.length > 0 && <span>{work.images.length} File</span>}
-                  </div>
+                  {work.images.length > 0 && (
+                    <span className="shrink-0 font-mono text-[10px] tabular-nums text-[#DCECB8]">
+                      {work.images.length} File
+                    </span>
+                  )}
                 </div>
 
                 {/* Bottom Liquid Glass Info Panel & Actions */}
-                <div className="relative z-10 mt-auto border-t border-white/12 bg-[#101510]/68 px-4 pt-4 pb-4 backdrop-blur-xl">
-                  <h3 className="line-clamp-2 font-display text-base font-bold leading-snug text-[#F5F7EF] sm:text-lg">
+                <div className="relative z-10 mt-auto border-t border-white/12 bg-[#101510]/72 px-3 pt-2.5 pb-3 backdrop-blur-xl">
+                  <h3 className="line-clamp-2 font-display text-xs font-bold leading-snug text-[#F5F7EF] sm:text-sm">
                     {work.title}
                   </h3>
-                  <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-[#A1AA9B]">
+                  <p className="mt-1 line-clamp-1 text-[11px] leading-snug text-[#A1AA9B]">
                     {work.description}
                   </p>
 
-                  <div className="mt-3.5 flex items-center gap-2 border-t border-white/10 pt-3">
+                  <div className="mt-2.5 flex items-center gap-1.5 border-t border-white/10 pt-2">
                     <button
                       type="button"
                       onClick={() => setSelectedWork(work)}
-                      className="inline-flex min-h-[38px] flex-1 items-center justify-center gap-1.5 rounded-lg bg-[#B5D45D] px-3 py-1.5 text-xs font-semibold whitespace-nowrap text-[#101510] transition-colors hover:bg-[#DCECB8]"
+                      className="inline-flex min-h-[34px] flex-1 items-center justify-center gap-1 rounded-lg bg-[#B5D45D] px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap text-[#101510] transition-colors hover:bg-[#DCECB8]"
                     >
-                      <Eye className="h-3.5 w-3.5" />
+                      <Eye className="h-3 w-3" />
                       <span>Lihat Karya</span>
                     </button>
 
@@ -192,9 +192,9 @@ export function CreativeWorks({
                         rel="noopener noreferrer"
                         title="Lihat Karya Asli"
                         aria-label={`Lihat karya asli ${work.title}`}
-                        className="liquid-glass-subtle liquid-glass-interactive inline-flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-lg text-[#F5F7EF] hover:text-[#B5D45D]"
+                        className="liquid-glass-subtle liquid-glass-interactive inline-flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-lg text-[#F5F7EF] hover:text-[#B5D45D]"
                       >
-                        <ExternalLink className="h-3.5 w-3.5" />
+                        <ExternalLink className="h-3 w-3" />
                       </a>
                     )}
                   </div>

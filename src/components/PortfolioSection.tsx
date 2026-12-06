@@ -48,20 +48,20 @@ export function PortfolioSection({
   return (
     <section
       id="portofolio"
-      className="relative scroll-mt-16 border-t border-[#343D30] py-20 lg:py-24"
+      className="relative scroll-mt-20 border-t border-[#343D30] py-12 lg:py-14"
     >
       <div className="mx-auto max-w-7xl px-6 lg:px-10">
-        <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
+        <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
           <div>
             <p className="font-mono text-xs font-medium tracking-widest text-[#B5D45D]">
               Portofolio Teknologi
             </p>
-            <h2 className="mt-3 font-display text-3xl font-bold tracking-tight text-[#F5F7EF] sm:text-4xl">
+            <h2 className="mt-2 font-display text-2xl font-bold tracking-tight text-[#F5F7EF] sm:text-3xl">
               Proyek & Eksplorasi Sistem.
             </h2>
-            <p className="mt-3 max-w-2xl text-sm leading-relaxed text-[#A1AA9B] sm:text-base">
+            <p className="mt-2 max-w-2xl text-xs leading-relaxed text-[#A1AA9B] sm:text-sm">
               Kumpulan proyek aplikasi, sistem tertanam Internet of Things, dan eksplorasi
-              kecerdasan buatan dalam format kartu potret terstruktur.
+              kecerdasan buatan dalam format kartu potret 9:16.
             </p>
           </div>
 
@@ -81,7 +81,7 @@ export function PortfolioSection({
         <div
           role="tablist"
           aria-label="Filter proyek teknologi"
-          className="liquid-glass-subtle mt-8 flex flex-wrap items-center gap-1.5 rounded-xl p-1.5 sm:w-fit"
+          className="liquid-glass-subtle mt-5 flex flex-wrap items-center gap-1 rounded-xl p-1 sm:w-fit"
         >
           {filterCategories.map((tab) => (
             <button
@@ -90,7 +90,7 @@ export function PortfolioSection({
               role="tab"
               aria-selected={activeFilter === tab.id}
               onClick={() => setActiveFilter(tab.id)}
-              className={`min-h-[38px] rounded-lg px-3.5 py-1.5 text-xs font-medium whitespace-nowrap transition-colors ${
+              className={`min-h-[34px] rounded-lg px-3 py-1 text-xs font-medium whitespace-nowrap transition-colors ${
                 activeFilter === tab.id
                   ? 'bg-[#B5D45D] text-[#101510]'
                   : 'text-[#A1AA9B] hover:text-[#F5F7EF]'
@@ -101,8 +101,8 @@ export function PortfolioSection({
           ))}
         </div>
 
-        {/* Uniform 9:16 Cards Grid */}
-        <div className="mt-10 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        {/* Compact Responsive 9:16 Cards Grid */}
+        <div className="mt-6 grid grid-cols-2 gap-3.5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 xl:gap-4">
           {filteredProjects.map((project, idx) => (
             <ProjectCard
               key={project.id}

@@ -27,7 +27,7 @@ export function Experience() {
         : proItems;
 
   return (
-    <section id="pengalaman" className="relative scroll-mt-16 border-t border-[#343D30] py-20 lg:py-24">
+    <section id="pengalaman" className="relative scroll-mt-20 border-t border-[#343D30] py-20 lg:py-24">
       <div className="mx-auto max-w-7xl px-6 lg:px-10">
         <div className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
           <div>
