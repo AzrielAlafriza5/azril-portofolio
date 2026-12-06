@@ -15,7 +15,8 @@ import { Footer } from './components/Footer';
 import { ProjectDetail } from './components/ProjectDetail';
 import { Lightbox } from './components/Lightbox';
 import { CvModal } from './components/CvModal';
-import { MediaManagerModal, MediaManagerTab } from './components/MediaManagerModal';
+import { PinModal } from './components/PinModal';
+import { EditorPage, EditorTab } from './components/EditorPage';
 import { GalleryImage, ProjectItem } from './types/portfolio';
 
 const sectionIds = [
@@ -41,7 +42,7 @@ function MarqueeDivider() {
   return (
     <div
       aria-hidden="true"
-      className="overflow-hidden border-t border-[#343D30] bg-[#171A17]/40 py-3.5"
+      className="liquid-glass-subtle overflow-hidden border-x-0 border-b-0 py-3.5"
     >
       <div className="animate-marquee flex w-max items-center gap-8 whitespace-nowrap font-mono text-xs tracking-widest text-[#A1AA9B]">
         {[...items, ...items].map((label, i) => (
@@ -61,6 +62,17 @@ function PortfolioAppContent() {
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
   const [cvModalOpen, setCvModalOpen] = useState(false);
 
+  // Strict read-only mode by default; Editor requires PIN Azril90PRT via AZRIL logo
+  const [isEditorUnlocked, setIsEditorUnlocked] = useState(false);
+  const [isEditorOpen, setIsEditorOpen] = useState(false);
+  const [pinModalOpen, setPinModalOpen] = useState(false);
+  const [editorTarget, setEditorTarget] = useState<{
+    tab: EditorTab;
+    itemId?: string;
+  }>({
+    tab: 'projects',
+  });
+
   const [lightboxState, setLightboxState] = useState<{
     isOpen: boolean;
     images: GalleryImage[];
@@ -73,16 +85,8 @@ function PortfolioAppContent() {
     title: '',
   });
 
-  const [mediaManager, setMediaManager] = useState<{
-    isOpen: boolean;
-    tab: MediaManagerTab;
-    itemId?: string;
-  }>({
-    isOpen: false,
-    tab: 'projects',
-  });
-
   useEffect(() => {
+    if (isEditorOpen) return;
     const observer = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
@@ -100,7 +104,7 @@ function PortfolioAppContent() {
     }
 
     return () => observer.disconnect();
-  }, []);
+  }, [isEditorOpen]);
 
   const selectedProject: ProjectItem | null =
     projects.find((p) => p.id === selectedProjectId) ?? null;
@@ -109,47 +113,109 @@ function PortfolioAppContent() {
     setLightboxState({ isOpen: true, images, initialIndex, title });
   };
 
-  const openMediaManager = (tab: MediaManagerTab = 'projects', itemId?: string) => {
-    setMediaManager({ isOpen: true, tab, itemId });
+  const openEditor = (tab: EditorTab = 'projects', itemId?: string) => {
+    setEditorTarget({ tab, itemId });
+    if (isEditorUnlocked) {
+      setSelectedProjectId(null);
+      setIsEditorOpen(true);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } else {
+      setPinModalOpen(true);
+    }
   };
+
+  const handleLogoClick = () => {
+    openEditor('projects');
+  };
+
+  const handlePinVerified = () => {
+    setIsEditorUnlocked(true);
+    setPinModalOpen(false);
+    setSelectedProjectId(null);
+    setIsEditorOpen(true);
+    window.scrollTo({ top: 0 });
+  };
+
+  if (isEditorOpen && isEditorUnlocked) {
+    return (
+      <div className="relative min-h-screen bg-[#101510] text-[#F5F7EF]">
+        <div className="studio-grain pointer-events-none fixed inset-0 z-30" aria-hidden="true" />
+        <CustomCursor />
+        <EditorPage
+          key={`${editorTarget.tab}-${editorTarget.itemId ?? 'default'}`}
+          initialTab={editorTarget.tab}
+          initialItemId={editorTarget.itemId}
+          onBackToSite={() => {
+            setIsEditorOpen(false);
+            window.scrollTo({ top: 0 });
+          }}
+          onLockAndExit={() => {
+            setIsEditorOpen(false);
+            setIsEditorUnlocked(false);
+            window.scrollTo({ top: 0 });
+          }}
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="relative min-h-screen bg-[#101510] text-[#F5F7EF]">
+      {/* Subtle Ambient Light Orbs for Liquid Glass Refraction */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 z-0 overflow-hidden"
+      >
+        <div className="absolute top-[38%] -left-40 h-[440px] w-[440px] rounded-full bg-[#B5D45D]/[0.06] blur-[120px]" />
+        <div className="absolute top-[62%] -right-36 h-[480px] w-[480px] rounded-full bg-[#84CC16]/[0.05] blur-[130px]" />
+        <div className="absolute -bottom-32 left-1/3 h-[380px] w-[380px] rounded-full bg-[#DCECB8]/[0.045] blur-[120px]" />
+      </div>
+
       {/* Subtle Film Grain Overlay */}
       <div className="studio-grain pointer-events-none fixed inset-0 z-30" aria-hidden="true" />
 
       <LoadingScreen />
       <CustomCursor />
-      <Navbar activeSection={activeSection} />
+      <Navbar activeSection={activeSection} onLogoClick={handleLogoClick} />
 
       <main className="relative z-10">
         <Hero onOpenCvModal={() => setCvModalOpen(true)} />
         <MarqueeDivider />
-        <About onOpenMediaManager={(tab) => openMediaManager(tab ?? 'profile')} />
+        <About
+          canEdit={isEditorUnlocked}
+          onOpenEditor={(tab) => openEditor(tab ?? 'profile')}
+        />
         <Experience />
         <Achievements
           onOpenLightbox={openLightbox}
-          onOpenMediaManager={(tab) => openMediaManager(tab ?? 'achievements')}
+          canEdit={isEditorUnlocked}
+          onOpenEditor={(tab) => openEditor(tab ?? 'achievements')}
         />
         <PortfolioSection
           onSelectProject={(project) => setSelectedProjectId(project.id)}
-          onOpenMediaManager={(tab) => openMediaManager(tab ?? 'projects')}
+          canEdit={isEditorUnlocked}
+          onOpenEditor={(tab) => openEditor(tab ?? 'projects')}
         />
         <CreativeWorks
           onOpenLightbox={openLightbox}
-          onOpenMediaManager={(tab, itemId) => openMediaManager(tab ?? 'creative', itemId)}
+          canEdit={isEditorUnlocked}
+          onOpenEditor={(tab, itemId) => openEditor(tab ?? 'creative', itemId)}
         />
         <Skills />
-        <Contact onOpenMediaManager={(tab) => openMediaManager(tab ?? 'contact')} />
+        <Contact
+          canEdit={isEditorUnlocked}
+          onOpenEditor={(tab) => openEditor(tab ?? 'contact')}
+        />
       </main>
 
-      <Footer />
+      <Footer onLogoClick={handleLogoClick} />
 
       <ProjectDetail
         project={selectedProject}
         onClose={() => setSelectedProjectId(null)}
         onOpenLightbox={openLightbox}
-        onManageProject={(projectId) => openMediaManager('projects', projectId)}
+        canEdit={isEditorUnlocked}
+        onManageProject={(projectId) => openEditor('projects', projectId)}
       />
 
       <Lightbox
@@ -163,18 +229,15 @@ function PortfolioAppContent() {
       <CvModal
         isOpen={cvModalOpen}
         onClose={() => setCvModalOpen(false)}
-        onOpenMediaManager={() => openMediaManager('profile')}
+        canEdit={isEditorUnlocked}
+        onOpenEditor={() => openEditor('profile')}
       />
 
-      {mediaManager.isOpen && (
-        <MediaManagerModal
-          key={`${mediaManager.tab}-${mediaManager.itemId ?? 'default'}`}
-          isOpen={mediaManager.isOpen}
-          initialTab={mediaManager.tab}
-          initialItemId={mediaManager.itemId}
-          onClose={() => setMediaManager((prev) => ({ ...prev, isOpen: false }))}
-        />
-      )}
+      <PinModal
+        isOpen={pinModalOpen}
+        onClose={() => setPinModalOpen(false)}
+        onSuccess={handlePinVerified}
+      />
     </div>
   );
 }

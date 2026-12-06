@@ -27,7 +27,7 @@ export function Experience() {
         : proItems;
 
   return (
-    <section id="pengalaman" className="relative border-t border-[#343D30] py-20 lg:py-28">
+    <section id="pengalaman" className="relative scroll-mt-16 border-t border-[#343D30] py-20 lg:py-24">
       <div className="mx-auto max-w-7xl px-6 lg:px-10">
         <div className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
           <div>
@@ -43,7 +43,7 @@ export function Experience() {
           <div
             role="tablist"
             aria-label="Filter kategori pengalaman"
-            className="inline-flex w-fit items-center gap-1 rounded-xl border border-[#343D30] bg-[#171A17] p-1"
+            className="liquid-glass-subtle inline-flex w-fit items-center gap-1 rounded-xl p-1"
           >
             {[
               { id: 'all', label: 'Semua' },
@@ -90,7 +90,7 @@ export function Experience() {
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true, margin: '-60px' }}
                 transition={{ duration: 0.45, delay: Math.min(idx * 0.05, 0.2) }}
-                className="group relative rounded-2xl border border-[#343D30] bg-[#171A17] p-6 transition-colors duration-200 hover:border-[#B5D45D]/60 sm:p-7"
+                className="liquid-glass liquid-glass-interactive group relative rounded-2xl p-6 sm:p-7"
               >
                 {/* Timeline Node Marker */}
                 <span

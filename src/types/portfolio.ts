@@ -9,7 +9,15 @@ export type MediaKind =
   | 'documentation'
   | 'certificate';
 
-export interface GalleryImage {
+export interface ImageTransform {
+  fitMode?: ImageFitMode;
+  posX?: number;
+  posY?: number;
+  scale?: number;
+  rotation?: number;
+}
+
+export interface GalleryImage extends ImageTransform {
   id: string;
   src: string;
   caption: string;
@@ -104,5 +112,6 @@ export interface ProfileConfig {
   }[];
   profileImage: string;
   profileImageHint: string;
+  profileTransform?: ImageTransform;
   cvUrl: string;
 }

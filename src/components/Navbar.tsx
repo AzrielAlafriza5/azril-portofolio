@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from 'motion/react';
 
 interface NavbarProps {
   activeSection: string;
+  onLogoClick: () => void;
 }
 
 const navLinks = [
@@ -14,7 +15,7 @@ const navLinks = [
   { id: 'keahlian', label: 'Keahlian' },
 ];
 
-export function Navbar({ activeSection }: NavbarProps) {
+export function Navbar({ activeSection, onLogoClick }: NavbarProps) {
   const [scrolled, setScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
 
@@ -29,6 +30,10 @@ export function Navbar({ activeSection }: NavbarProps) {
 
   const handleNavClick = (id: string) => {
     setMobileOpen(false);
+    if (id === 'beranda') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
     const el = document.getElementById(id);
     if (el) {
       el.scrollIntoView({ behavior: 'smooth' });
@@ -37,24 +42,25 @@ export function Navbar({ activeSection }: NavbarProps) {
 
   return (
     <header
-      className={`fixed top-0 right-0 left-0 z-40 transition-colors duration-300 ${
+      className={`fixed top-0 right-0 left-0 z-40 transition-all duration-300 ${
         scrolled
-          ? 'border-b border-[#343D30]/90 bg-[#101510]/90 backdrop-blur-md'
+          ? 'liquid-glass border-x-0 border-t-0'
           : 'border-b border-transparent bg-transparent'
       }`}
     >
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-8 px-6 py-4 lg:px-10">
-        {/* Zone 1: Single-line Brand Wordmark */}
-        <a
-          href="#beranda"
-          onClick={(e) => {
-            e.preventDefault();
-            handleNavClick('beranda');
+        {/* Zone 1: Single-line Brand Wordmark (opens PIN / Editor) */}
+        <button
+          type="button"
+          onClick={() => {
+            setMobileOpen(false);
+            onLogoClick();
           }}
-          className="font-display text-xl font-bold tracking-tight whitespace-nowrap text-[#F5F7EF] shrink-0"
+          aria-label="AZRIL — Masuk ke Halaman Editor"
+          className="cursor-pointer font-display text-xl font-bold tracking-tight whitespace-nowrap text-[#F5F7EF] shrink-0 transition-opacity hover:opacity-85"
         >
           AZRIL<span className="text-[#B5D45D]">.</span>
-        </a>
+        </button>
 
         {/* Zone 2: 5 Single-Line Text Links */}
         <nav
@@ -110,7 +116,7 @@ export function Navbar({ activeSection }: NavbarProps) {
             onClick={() => setMobileOpen((prev) => !prev)}
             aria-label={mobileOpen ? 'Tutup menu navigasi' : 'Buka menu navigasi'}
             aria-expanded={mobileOpen}
-            className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-[#343D30] bg-[#171A17] text-[#F5F7EF] transition-colors hover:border-[#B5D45D] md:hidden"
+            className="liquid-glass-subtle liquid-glass-interactive inline-flex h-11 w-11 items-center justify-center rounded-lg text-[#F5F7EF] md:hidden"
           >
             {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </button>
@@ -126,7 +132,7 @@ export function Navbar({ activeSection }: NavbarProps) {
             exit={{ opacity: 0, y: -8 }}
             transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
             aria-label="Navigasi seluler"
-            className="border-t border-[#343D30] bg-[#101510]/95 px-6 py-4 md:hidden"
+            className="liquid-glass-modal border-x-0 border-b px-6 py-4 md:hidden"
           >
             <div className="flex flex-col gap-1">
               {[...navLinks, { id: 'kontak', label: 'Kontak' }].map((item) => {

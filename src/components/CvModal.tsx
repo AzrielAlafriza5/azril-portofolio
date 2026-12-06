@@ -6,10 +6,11 @@ import { skillsData } from '../data/skills';
 interface CvModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onOpenMediaManager: () => void;
+  canEdit?: boolean;
+  onOpenEditor?: () => void;
 }
 
-export function CvModal({ isOpen, onClose, onOpenMediaManager }: CvModalProps) {
+export function CvModal({ isOpen, onClose, canEdit = false, onOpenEditor }: CvModalProps) {
   const { profile, projects, achievements } = usePortfolioMedia();
 
   if (!isOpen) return null;
@@ -19,13 +20,13 @@ export function CvModal({ isOpen, onClose, onOpenMediaManager }: CvModalProps) {
       role="dialog"
       aria-modal="true"
       aria-label="Ringkasan Curriculum Vitae Azril Al Afriza"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#101510]/88 p-4 sm:p-6"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#101510]/75 p-4 backdrop-blur-sm sm:p-6"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-[#343D30] bg-[#171A17] p-6 sm:p-8">
-        <div className="flex items-start justify-between gap-4 border-b border-[#343D30] pb-5">
+      <div className="liquid-glass-modal max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl p-6 sm:p-8">
+        <div className="flex items-start justify-between gap-4 border-b border-white/10 pb-5">
           <div>
             <p className="font-mono text-xs text-[#B5D45D]">Curriculum Vitae</p>
             <h2 className="mt-1 font-display text-2xl font-bold text-[#F5F7EF]">
@@ -39,7 +40,7 @@ export function CvModal({ isOpen, onClose, onOpenMediaManager }: CvModalProps) {
             type="button"
             onClick={onClose}
             aria-label="Tutup ringkasan CV"
-            className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-[#343D30] bg-[#101510] text-[#F5F7EF] hover:border-[#B5D45D]"
+            className="liquid-glass-subtle liquid-glass-interactive inline-flex h-10 w-10 items-center justify-center rounded-lg text-[#F5F7EF]"
           >
             <X className="h-5 w-5" />
           </button>
@@ -104,7 +105,7 @@ export function CvModal({ isOpen, onClose, onOpenMediaManager }: CvModalProps) {
           </div>
         </div>
 
-        <div className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-[#343D30] pt-5">
+        <div className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-5">
           <div className="flex flex-wrap items-center gap-3">
             <button
               type="button"
@@ -120,7 +121,7 @@ export function CvModal({ isOpen, onClose, onOpenMediaManager }: CvModalProps) {
                 href={profile.cvUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex min-h-[40px] items-center gap-2 rounded-lg border border-[#343D30] bg-[#101510] px-4 py-2 text-xs font-medium text-[#F5F7EF] hover:border-[#B5D45D]"
+                className="liquid-glass-subtle liquid-glass-interactive inline-flex min-h-[40px] items-center gap-2 rounded-lg px-4 py-2 text-xs font-medium text-[#F5F7EF]"
               >
                 <span>Buka File CV Eksternal</span>
                 <ExternalLink className="h-3.5 w-3.5" />
@@ -128,17 +129,19 @@ export function CvModal({ isOpen, onClose, onOpenMediaManager }: CvModalProps) {
             )}
           </div>
 
-          <button
-            type="button"
-            onClick={() => {
-              onClose();
-              onOpenMediaManager();
-            }}
-            className="inline-flex min-h-[40px] items-center gap-2 rounded-lg border border-[#343D30] bg-[#101510] px-4 py-2 text-xs font-medium text-[#DCECB8] hover:border-[#B5D45D]"
-          >
-            <Settings2 className="h-4 w-4" />
-            <span>Tautkan File PDF CV</span>
-          </button>
+          {canEdit && onOpenEditor && (
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                onOpenEditor();
+              }}
+              className="liquid-glass-subtle liquid-glass-interactive inline-flex min-h-[40px] items-center gap-2 rounded-lg px-4 py-2 text-xs font-medium text-[#DCECB8]"
+            >
+              <Settings2 className="h-4 w-4" />
+              <span>Tautkan File PDF CV</span>
+            </button>
+          )}
         </div>
       </div>
     </div>

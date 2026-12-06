@@ -17,7 +17,7 @@ function getCategoryIcon(id: string) {
 
 export function Skills() {
   return (
-    <section id="keahlian" className="relative border-t border-[#343D30] py-20 lg:py-28">
+    <section id="keahlian" className="relative scroll-mt-16 border-t border-[#343D30] py-20 lg:py-24">
       <div className="mx-auto max-w-7xl px-6 lg:px-10">
         <div>
           <p className="font-mono text-xs font-medium tracking-widest text-[#B5D45D]">
@@ -42,7 +42,7 @@ export function Skills() {
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true, margin: '-60px' }}
                 transition={{ duration: 0.45, delay: idx * 0.06 }}
-                className="group rounded-2xl border border-[#343D30] bg-[#171A17] p-6 transition-colors duration-200 hover:border-[#B5D45D]/70 sm:p-7"
+                className="liquid-glass liquid-glass-interactive group rounded-2xl p-6 sm:p-7"
               >
                 <div className="flex items-start justify-between gap-4">
                   <div>
@@ -51,16 +51,16 @@ export function Skills() {
                     </h3>
                     <p className="mt-1.5 text-sm text-[#A1AA9B]">{group.subtitle}</p>
                   </div>
-                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#343D30] bg-[#101510] text-[#B5D45D] transition-transform duration-300 group-hover:-translate-y-1">
+                  <div className="liquid-glass-subtle flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-[#B5D45D] transition-transform duration-300 group-hover:-translate-y-1">
                     <Icon className="h-5 w-5" />
                   </div>
                 </div>
 
-                <div className="mt-6 grid grid-cols-1 gap-2.5 border-t border-[#343D30]/80 pt-5 sm:grid-cols-2">
+                <div className="mt-6 grid grid-cols-1 gap-2.5 border-t border-white/10 pt-5 sm:grid-cols-2">
                   {group.items.map((skill) => (
                     <div
                       key={skill}
-                      className="flex items-center gap-2.5 rounded-lg border border-[#343D30]/70 bg-[#101510] px-3.5 py-2.5 text-sm font-medium text-[#F5F7EF] transition-colors duration-150 hover:border-[#B5D45D]/60 hover:text-[#B5D45D]"
+                      className="liquid-glass-subtle liquid-glass-interactive flex items-center gap-2.5 rounded-lg px-3.5 py-2.5 text-sm font-medium text-[#F5F7EF] hover:text-[#B5D45D]"
                     >
                       <span
                         aria-hidden="true"

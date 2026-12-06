@@ -3,20 +3,24 @@ import { Award, Expand, ImagePlus } from 'lucide-react';
 import { motion } from 'motion/react';
 import { usePortfolioMedia } from '../context/PortfolioMediaContext';
 import { AchievementItem, GalleryImage } from '../types/portfolio';
+import { getImageRenderProps } from '../utils/imageStyle';
 
 interface AchievementsProps {
   onOpenLightbox: (images: GalleryImage[], initialIndex: number, title: string) => void;
-  onOpenMediaManager: (tab?: 'achievements') => void;
+  canEdit?: boolean;
+  onOpenEditor?: (tab?: 'achievements') => void;
 }
 
 function AchievementCard({
   item,
   onOpenLightbox,
-  onOpenMediaManager,
+  canEdit,
+  onOpenEditor,
 }: {
   item: AchievementItem;
   onOpenLightbox: (images: GalleryImage[], initialIndex: number, title: string) => void;
-  onOpenMediaManager: (tab?: 'achievements') => void;
+  canEdit: boolean;
+  onOpenEditor?: (tab?: 'achievements') => void;
 }) {
   const [tilt, setTilt] = useState({ rotateX: 0, rotateY: 0, glowX: 50, glowY: 50 });
 
@@ -48,7 +52,7 @@ function AchievementCard({
         transform: `perspective(1000px) rotateX(${tilt.rotateX}deg) rotateY(${tilt.rotateY}deg)`,
         transition: 'transform 180ms cubic-bezier(0.16, 1, 0.3, 1)',
       }}
-      className="relative overflow-hidden rounded-2xl border border-[#343D30] bg-[#171A17] p-7 transition-colors duration-200 hover:border-[#B5D45D]"
+      className="liquid-glass liquid-glass-interactive relative overflow-hidden rounded-2xl p-7"
     >
       {/* Dynamic hover lighting */}
       <div
@@ -67,7 +71,7 @@ function AchievementCard({
               <span aria-hidden="true">·</span>
               <span className="font-mono tabular-nums text-[#DCECB8]">{item.year}</span>
             </div>
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#343D30] bg-[#101510] text-[#B5D45D]">
+            <div className="liquid-glass-subtle flex h-10 w-10 items-center justify-center rounded-xl text-[#B5D45D]">
               <Award className="h-5 w-5" />
             </div>
           </div>
@@ -84,47 +88,55 @@ function AchievementCard({
                 <span className="font-mono text-xs text-[#DCECB8]">
                   Dokumentasi & Sertifikat ({item.images.length})
                 </span>
-                <button
-                  type="button"
-                  onClick={() => onOpenMediaManager('achievements')}
-                  className="text-xs font-medium text-[#B5D45D] hover:underline"
-                >
-                  Kelola Foto
-                </button>
+                {canEdit && onOpenEditor && (
+                  <button
+                    type="button"
+                    onClick={() => onOpenEditor('achievements')}
+                    className="text-xs font-medium text-[#B5D45D] hover:underline"
+                  >
+                    Kelola Foto
+                  </button>
+                )}
               </div>
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                {item.images.map((img, idx) => (
-                  <button
-                    key={img.id}
-                    type="button"
-                    onClick={() => onOpenLightbox(item.images, idx, item.title)}
-                    className="group relative aspect-[4/3] overflow-hidden rounded-lg border border-[#343D30] bg-[#101510]"
-                  >
-                    <img
-                      src={img.src}
-                      alt={img.caption || item.title}
-                      referrerPolicy="no-referrer"
-                      loading="lazy"
-                      className="h-full w-full object-contain p-1 transition-transform duration-200 group-hover:scale-105"
-                    />
-                    <span className="absolute right-2 bottom-2 rounded bg-[#101510]/85 p-1 text-[#F5F7EF] opacity-0 transition-opacity group-hover:opacity-100">
-                      <Expand className="h-3.5 w-3.5" />
-                    </span>
-                  </button>
-                ))}
+                {item.images.map((img, idx) => {
+                  const renderProps = getImageRenderProps(img, 'contain');
+                  return (
+                    <button
+                      key={img.id}
+                      type="button"
+                      onClick={() => onOpenLightbox(item.images, idx, item.title)}
+                      className="liquid-glass-subtle liquid-glass-interactive group relative aspect-[4/3] overflow-hidden rounded-lg"
+                    >
+                      <img
+                        src={img.src}
+                        alt={img.caption || item.title}
+                        referrerPolicy="no-referrer"
+                        loading="lazy"
+                        style={renderProps.style}
+                        className={`h-full w-full p-1 transition-transform duration-200 ${renderProps.objectClass}`}
+                      />
+                      <span className="absolute right-2 bottom-2 rounded bg-[#101510]/85 p-1 text-[#F5F7EF] opacity-0 transition-opacity group-hover:opacity-100">
+                        <Expand className="h-3.5 w-3.5" />
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
             </div>
           ) : (
-            <div className="flex flex-col items-start justify-between gap-3 rounded-xl border border-dashed border-[#343D30] bg-[#101510]/60 p-4 sm:flex-row sm:items-center">
+            <div className="liquid-glass-subtle flex flex-col items-start justify-between gap-3 rounded-xl p-4 sm:flex-row sm:items-center">
               <p className="text-xs leading-relaxed text-[#A1AA9B]">{item.note}</p>
-              <button
-                type="button"
-                onClick={() => onOpenMediaManager('achievements')}
-                className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-lg border border-[#343D30] bg-[#171A17] px-3 py-1.5 text-xs font-medium text-[#B5D45D] transition-colors hover:border-[#B5D45D]"
-              >
-                <ImagePlus className="h-3.5 w-3.5" />
-                <span>Tambah Foto</span>
-              </button>
+              {canEdit && onOpenEditor && (
+                <button
+                  type="button"
+                  onClick={() => onOpenEditor('achievements')}
+                  className="liquid-glass-subtle liquid-glass-interactive inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium text-[#B5D45D]"
+                >
+                  <ImagePlus className="h-3.5 w-3.5" />
+                  <span>Tambah Foto</span>
+                </button>
+              )}
             </div>
           )}
         </div>
@@ -133,11 +145,15 @@ function AchievementCard({
   );
 }
 
-export function Achievements({ onOpenLightbox, onOpenMediaManager }: AchievementsProps) {
+export function Achievements({
+  onOpenLightbox,
+  canEdit = false,
+  onOpenEditor,
+}: AchievementsProps) {
   const { achievements } = usePortfolioMedia();
 
   return (
-    <section id="prestasi" className="relative border-t border-[#343D30] py-20 lg:py-28">
+    <section id="prestasi" className="relative scroll-mt-16 border-t border-[#343D30] py-20 lg:py-24">
       <div className="mx-auto max-w-7xl px-6 lg:px-10">
         <div>
           <p className="font-mono text-xs font-medium tracking-widest text-[#B5D45D]">
@@ -154,7 +170,8 @@ export function Achievements({ onOpenLightbox, onOpenMediaManager }: Achievement
               key={item.id}
               item={item}
               onOpenLightbox={onOpenLightbox}
-              onOpenMediaManager={onOpenMediaManager}
+              canEdit={canEdit}
+              onOpenEditor={onOpenEditor}
             />
           ))}
         </div>

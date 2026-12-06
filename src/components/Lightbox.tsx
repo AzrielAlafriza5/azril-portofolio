@@ -61,7 +61,7 @@ export function Lightbox({
         role="dialog"
         aria-modal="true"
         aria-label={`Lightbox galeri ${title}`}
-        className="fixed inset-0 z-50 flex flex-col justify-between bg-[#101510]/95 p-4 sm:p-6"
+        className="fixed inset-0 z-50 flex flex-col justify-between bg-[#101510]/85 p-4 backdrop-blur-md sm:p-6"
         onTouchStart={(e) => setTouchStartX(e.touches[0].clientX)}
         onTouchEnd={(e) => {
           if (touchStartX === null || images.length <= 1) return;
@@ -85,7 +85,7 @@ export function Lightbox({
             type="button"
             onClick={onClose}
             aria-label="Tutup lightbox"
-            className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-[#343D30] bg-[#171A17] text-[#F5F7EF] transition-colors hover:border-[#B5D45D] hover:text-[#B5D45D]"
+            className="liquid-glass-subtle liquid-glass-interactive inline-flex h-11 w-11 items-center justify-center rounded-lg text-[#F5F7EF] hover:text-[#B5D45D]"
           >
             <X className="h-5 w-5" />
           </button>
@@ -98,7 +98,7 @@ export function Lightbox({
               type="button"
               onClick={handlePrev}
               aria-label="Gambar sebelumnya"
-              className="absolute left-2 z-10 inline-flex h-11 w-11 items-center justify-center rounded-full border border-[#343D30] bg-[#171A17]/90 text-[#F5F7EF] transition-colors hover:border-[#B5D45D] hover:text-[#B5D45D] sm:left-4"
+              className="liquid-glass-subtle liquid-glass-interactive absolute left-2 z-10 inline-flex h-11 w-11 items-center justify-center rounded-full text-[#F5F7EF] hover:text-[#B5D45D] sm:left-4"
             >
               <ChevronLeft className="h-5 w-5" />
             </button>
@@ -112,6 +112,9 @@ export function Lightbox({
             src={current.src}
             alt={current.caption || title}
             referrerPolicy="no-referrer"
+            style={{
+              transform: current.rotation ? `rotate(${current.rotation}deg)` : undefined,
+            }}
             className="max-h-[75vh] max-w-full rounded-xl object-contain"
           />
 
@@ -120,7 +123,7 @@ export function Lightbox({
               type="button"
               onClick={handleNext}
               aria-label="Gambar berikutnya"
-              className="absolute right-2 z-10 inline-flex h-11 w-11 items-center justify-center rounded-full border border-[#343D30] bg-[#171A17]/90 text-[#F5F7EF] transition-colors hover:border-[#B5D45D] hover:text-[#B5D45D] sm:right-4"
+              className="liquid-glass-subtle liquid-glass-interactive absolute right-2 z-10 inline-flex h-11 w-11 items-center justify-center rounded-full text-[#F5F7EF] hover:text-[#B5D45D] sm:right-4"
             >
               <ChevronRight className="h-5 w-5" />
             </button>

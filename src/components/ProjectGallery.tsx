@@ -2,18 +2,21 @@ import { useState } from 'react';
 import { ChevronLeft, ChevronRight, Expand, ImagePlus } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { GalleryImage } from '../types/portfolio';
+import { getImageRenderProps } from '../utils/imageStyle';
 
 interface ProjectGalleryProps {
   title: string;
   images: GalleryImage[];
   onOpenLightbox: (images: GalleryImage[], initialIndex: number, title: string) => void;
-  onManageImages: () => void;
+  canEdit?: boolean;
+  onManageImages?: () => void;
 }
 
 export function ProjectGallery({
   title,
   images,
   onOpenLightbox,
+  canEdit = false,
   onManageImages,
 }: ProjectGalleryProps) {
   const [activeIndex, setActiveIndex] = useState(0);
@@ -35,31 +38,36 @@ export function ProjectGallery({
 
   if (!activeImage) {
     return (
-      <div className="flex aspect-[16/10] flex-col items-center justify-center rounded-2xl border border-dashed border-[#343D30] bg-[#101510] p-8 text-center">
+      <div className="liquid-glass-subtle flex aspect-[16/10] flex-col items-center justify-center rounded-2xl p-8 text-center">
         <p className="font-display text-base font-semibold text-[#F5F7EF]">
           Belum Ada Gambar Galeri
         </p>
         <p className="mt-2 max-w-sm text-xs text-[#A1AA9B]">
-          Tambahkan screenshot, foto hardware, atau dokumentasi proyek melalui Pengelola Galeri.
+          Belum ada dokumentasi gambar tambahan pada proyek ini.
         </p>
-        <button
-          type="button"
-          onClick={onManageImages}
-          className="mt-4 inline-flex min-h-[40px] items-center gap-2 rounded-lg border border-[#343D30] bg-[#171A17] px-4 py-2 text-xs font-medium text-[#B5D45D] hover:border-[#B5D45D]"
-        >
-          <ImagePlus className="h-4 w-4" />
-          <span>Tambah Gambar</span>
-        </button>
+        {canEdit && onManageImages && (
+          <button
+            type="button"
+            onClick={onManageImages}
+            className="liquid-glass-subtle liquid-glass-interactive mt-4 inline-flex min-h-[40px] items-center gap-2 rounded-lg px-4 py-2 text-xs font-medium text-[#B5D45D]"
+          >
+            <ImagePlus className="h-4 w-4" />
+            <span>Tambah Gambar</span>
+          </button>
+        )}
       </div>
     );
   }
 
-  const isContain =
+  const defaultFit =
     activeImage.fitMode === 'contain' ||
     activeImage.kind === 'screenshot' ||
     activeImage.kind === 'mockup' ||
-    activeImage.kind === 'diagram';
+    activeImage.kind === 'diagram'
+      ? 'contain'
+      : 'cover';
 
+  const renderProps = getImageRenderProps(activeImage, defaultFit);
   const hasError = Boolean(failedIds[activeImage.id]);
 
   return (
@@ -74,7 +82,7 @@ export function ProjectGallery({
           if (diff < -40) handleNext();
           setTouchStartX(null);
         }}
-        className="group relative aspect-[16/10] w-full overflow-hidden rounded-2xl border border-[#343D30] bg-[#101510]"
+        className="liquid-glass-subtle group relative aspect-[16/10] w-full overflow-hidden rounded-2xl"
       >
         <AnimatePresence mode="wait">
           {!hasError ? (
@@ -96,8 +104,9 @@ export function ProjectGallery({
                 onError={() =>
                   setFailedIds((prev) => ({ ...prev, [activeImage.id]: true }))
                 }
-                className={`h-full w-full transition-transform duration-300 group-hover:scale-[1.01] ${
-                  isContain ? 'object-contain p-2 sm:p-4' : 'object-cover'
+                style={renderProps.style}
+                className={`h-full w-full transition-transform duration-300 ${renderProps.objectClass} ${
+                  renderProps.objectClass === 'object-contain' ? 'p-2 sm:p-4' : ''
                 }`}
               />
             </motion.button>
@@ -118,7 +127,7 @@ export function ProjectGallery({
               type="button"
               onClick={handlePrev}
               aria-label="Gambar sebelumnya"
-              className="absolute top-1/2 left-3 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-[#343D30] bg-[#171A17]/90 text-[#F5F7EF] transition-colors hover:border-[#B5D45D] hover:text-[#B5D45D]"
+              className="liquid-glass-subtle liquid-glass-interactive absolute top-1/2 left-3 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full text-[#F5F7EF] hover:text-[#B5D45D]"
             >
               <ChevronLeft className="h-5 w-5" />
             </button>
@@ -126,7 +135,7 @@ export function ProjectGallery({
               type="button"
               onClick={handleNext}
               aria-label="Gambar berikutnya"
-              className="absolute top-1/2 right-3 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-[#343D30] bg-[#171A17]/90 text-[#F5F7EF] transition-colors hover:border-[#B5D45D] hover:text-[#B5D45D]"
+              className="liquid-glass-subtle liquid-glass-interactive absolute top-1/2 right-3 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full text-[#F5F7EF] hover:text-[#B5D45D]"
             >
               <ChevronRight className="h-5 w-5" />
             </button>
@@ -137,7 +146,7 @@ export function ProjectGallery({
           type="button"
           onClick={() => onOpenLightbox(images, safeIndex, title)}
           aria-label="Buka mode layar penuh"
-          className="absolute right-3 bottom-3 inline-flex items-center gap-1.5 rounded-lg border border-[#343D30] bg-[#171A17]/90 px-3 py-1.5 text-xs font-medium text-[#F5F7EF] transition-colors hover:border-[#B5D45D] hover:text-[#B5D45D]"
+          className="liquid-glass-subtle liquid-glass-interactive absolute right-3 bottom-3 inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium text-[#F5F7EF] hover:text-[#B5D45D]"
         >
           <Expand className="h-3.5 w-3.5" />
           <span>Perbesar</span>
@@ -151,14 +160,16 @@ export function ProjectGallery({
           <span className="font-mono tabular-nums">
             {safeIndex + 1} / {images.length}
           </span>
-          <button
-            type="button"
-            onClick={onManageImages}
-            className="inline-flex items-center gap-1 font-medium text-[#B5D45D] hover:underline"
-          >
-            <ImagePlus className="h-3.5 w-3.5" />
-            <span>Kelola Galeri</span>
-          </button>
+          {canEdit && onManageImages && (
+            <button
+              type="button"
+              onClick={onManageImages}
+              className="inline-flex items-center gap-1 font-medium text-[#B5D45D] hover:underline"
+            >
+              <ImagePlus className="h-3.5 w-3.5" />
+              <span>Kelola Galeri</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -185,14 +196,16 @@ export function ProjectGallery({
             />
           </button>
         ))}
-        <button
-          type="button"
-          onClick={onManageImages}
-          className="flex h-16 w-24 shrink-0 flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-[#343D30] bg-[#101510]/70 text-[11px] font-medium text-[#A1AA9B] transition-colors hover:border-[#B5D45D] hover:text-[#B5D45D]"
-        >
-          <ImagePlus className="h-4 w-4" />
-          <span>Tambah</span>
-        </button>
+        {canEdit && onManageImages && (
+          <button
+            type="button"
+            onClick={onManageImages}
+            className="flex h-16 w-24 shrink-0 flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-[#343D30] bg-[#101510]/70 text-[11px] font-medium text-[#A1AA9B] transition-colors hover:border-[#B5D45D] hover:text-[#B5D45D]"
+          >
+            <ImagePlus className="h-4 w-4" />
+            <span>Tambah</span>
+          </button>
+        )}
       </div>
     </div>
   );

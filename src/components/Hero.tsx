@@ -43,19 +43,19 @@ export function Hero({ onOpenCvModal }: HeroProps) {
     <section
       id="beranda"
       onMouseMove={handleMouseMove}
-      className="relative flex min-h-screen flex-col justify-center overflow-hidden pt-24 pb-14 lg:pt-28"
+      className="relative flex min-h-[100dvh] flex-col justify-between overflow-hidden bg-[#101510] pt-20 pb-5 lg:pt-20 lg:pb-6"
     >
-      {/* Mouse-following subtle radial glow */}
+      {/* Original theme mouse-following & studio corner radial glow */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 transition-opacity duration-300"
         style={{
-          background: `radial-gradient(640px circle at ${lightPos.x}% ${lightPos.y}%, rgba(181, 212, 93, 0.08), transparent 65%)`,
+          background: `radial-gradient(640px circle at ${lightPos.x}% ${lightPos.y}%, rgba(181, 212, 93, 0.09), transparent 65%), radial-gradient(720px circle at 76% 44%, rgba(132, 204, 22, 0.07), rgba(23, 26, 23, 0.25) 48%, transparent 75%)`,
         }}
       />
 
-      <div className="relative z-10 mx-auto w-full max-w-7xl px-6 lg:px-10">
-        <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12 lg:gap-8">
+      <div className="relative z-10 mx-auto flex w-full max-w-7xl flex-1 flex-col justify-between px-6 lg:px-10">
+        <div className="my-auto grid grid-cols-1 items-center gap-6 py-2 lg:grid-cols-12 lg:gap-6">
           {/* Left Typographic Column */}
           <div className="lg:col-span-6">
             <motion.p
@@ -71,7 +71,7 @@ export function Hero({ onOpenCvModal }: HeroProps) {
               initial={{ opacity: 0, y: 16 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.6, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
-              className="mt-4 font-display text-4xl leading-[1.08] font-bold tracking-tight text-[#F5F7EF] sm:text-5xl lg:text-6xl"
+              className="mt-3 font-display text-3xl leading-[1.08] font-bold tracking-tight text-[#F5F7EF] sm:text-4xl lg:text-[clamp(2.5rem,4vw,3.5rem)]"
             >
               {profile.heroHeadline}
             </motion.h1>
@@ -80,17 +80,17 @@ export function Hero({ onOpenCvModal }: HeroProps) {
               initial={{ opacity: 0, y: 16 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.6, delay: 0.16, ease: [0.16, 1, 0.3, 1] }}
-              className="mt-5 max-w-xl text-base leading-relaxed text-[#A1AA9B] sm:text-lg"
+              className="mt-4 max-w-xl text-sm leading-relaxed text-[#A1AA9B] sm:text-base lg:text-[17px]"
             >
               {profile.heroDescription}
             </motion.p>
 
-            {/* Rotating Role Indicator (clean unboxed text) */}
+            {/* Rotating Role Indicator */}
             <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               transition={{ duration: 0.5, delay: 0.22 }}
-              className="mt-6 flex items-center gap-3 text-sm"
+              className="mt-4 flex items-center gap-3 text-sm"
             >
               <span className="font-mono text-xs text-[#A1AA9B]">Peran & Fokus</span>
               <span aria-hidden="true" className="text-[#343D30]">/</span>
@@ -115,12 +115,12 @@ export function Hero({ onOpenCvModal }: HeroProps) {
               initial={{ opacity: 0, y: 16 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.6, delay: 0.26, ease: [0.16, 1, 0.3, 1] }}
-              className="mt-9 flex flex-wrap items-center gap-4"
+              className="mt-6 flex flex-wrap items-center gap-3.5"
             >
               <button
                 type="button"
                 onClick={handleExploreClick}
-                className="group inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-[#B5D45D] px-6 py-3 text-sm font-semibold whitespace-nowrap text-[#101510] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#DCECB8]"
+                className="group inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-[#B5D45D] px-6 py-2.5 text-sm font-semibold whitespace-nowrap text-[#101510] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#DCECB8]"
               >
                 <span>Jelajahi Proyek</span>
                 <ArrowUpRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
@@ -132,7 +132,7 @@ export function Hero({ onOpenCvModal }: HeroProps) {
                   target="_blank"
                   rel="noopener noreferrer"
                   download
-                  className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-[#343D30] bg-[#171A17] px-6 py-3 text-sm font-semibold whitespace-nowrap text-[#F5F7EF] transition-colors duration-200 hover:border-[#B5D45D] hover:text-[#B5D45D]"
+                  className="liquid-glass-subtle liquid-glass-interactive inline-flex min-h-[44px] items-center gap-2 rounded-lg px-6 py-2.5 text-sm font-semibold whitespace-nowrap text-[#F5F7EF] hover:text-[#B5D45D]"
                 >
                   <Download className="h-4 w-4" />
                   <span>Unduh CV</span>
@@ -141,7 +141,7 @@ export function Hero({ onOpenCvModal }: HeroProps) {
                 <button
                   type="button"
                   onClick={onOpenCvModal}
-                  className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-[#343D30] bg-[#171A17] px-6 py-3 text-sm font-semibold whitespace-nowrap text-[#F5F7EF] transition-colors duration-200 hover:border-[#B5D45D] hover:text-[#B5D45D]"
+                  className="liquid-glass-subtle liquid-glass-interactive inline-flex min-h-[44px] items-center gap-2 rounded-lg px-6 py-2.5 text-sm font-semibold whitespace-nowrap text-[#F5F7EF] hover:text-[#B5D45D]"
                 >
                   <Download className="h-4 w-4" />
                   <span>Unduh CV</span>
@@ -150,40 +150,42 @@ export function Hero({ onOpenCvModal }: HeroProps) {
             </motion.div>
           </div>
 
-          {/* Right 3D Interactive Sculpture Column */}
+          {/* Right Smooth Interactive 3D Sculpture Column */}
           <div className="relative lg:col-span-6">
             <HeroSculpture3D />
           </div>
         </div>
 
-        {/* Full-Width 4-Column Discipline Strip Below Split */}
-        <div className="mt-10 grid grid-cols-1 gap-3 border-t border-[#343D30] pt-6 sm:grid-cols-2 lg:grid-cols-4">
-          {disciplines.map((label) => (
-            <div
-              key={label}
-              className="flex items-center justify-between py-1 font-mono text-xs tracking-wider text-[#A1AA9B]"
-            >
-              <span>{label}</span>
-            </div>
-          ))}
-        </div>
+        <div>
+          {/* Full-Width 4-Column Discipline Strip Below Split */}
+          <div className="grid grid-cols-2 gap-2.5 border-t border-[#343D30] pt-4 lg:grid-cols-4">
+            {disciplines.map((label) => (
+              <div
+                key={label}
+                className="flex items-center justify-between py-0.5 font-mono text-[11px] tracking-wider text-[#A1AA9B] sm:text-xs"
+              >
+                <span>{label}</span>
+              </div>
+            ))}
+          </div>
 
-        {/* Scroll Indicator */}
-        <div className="mt-8 flex items-center justify-between">
-          <a
-            href="#tentang-saya"
-            onClick={(e) => {
-              e.preventDefault();
-              document.getElementById('tentang-saya')?.scrollIntoView({ behavior: 'smooth' });
-            }}
-            className="inline-flex items-center gap-2 font-mono text-xs text-[#A1AA9B] transition-colors hover:text-[#B5D45D]"
-          >
-            <ArrowDown className="h-3.5 w-3.5" />
-            <span>Gulir untuk eksplorasi</span>
-          </a>
-          <span className="hidden font-mono text-xs text-[#A1AA9B] sm:inline">
-            Bojonegoro, Indonesia
-          </span>
+          {/* Scroll Indicator */}
+          <div className="mt-4 flex items-center justify-between">
+            <a
+              href="#tentang-saya"
+              onClick={(e) => {
+                e.preventDefault();
+                document.getElementById('tentang-saya')?.scrollIntoView({ behavior: 'smooth' });
+              }}
+              className="inline-flex items-center gap-2 font-mono text-xs text-[#A1AA9B] transition-colors hover:text-[#B5D45D]"
+            >
+              <ArrowDown className="h-3.5 w-3.5" />
+              <span>Gulir untuk eksplorasi</span>
+            </a>
+            <span className="hidden font-mono text-xs text-[#A1AA9B] sm:inline">
+              Bojonegoro, Indonesia
+            </span>
+          </div>
         </div>
       </div>
     </section>
