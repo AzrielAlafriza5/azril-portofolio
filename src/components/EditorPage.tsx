@@ -22,7 +22,7 @@ import {
   Upload,
 } from 'lucide-react';
 import { usePortfolioMedia } from '../context/PortfolioMediaContext';
-import { ADMIN_EMAIL, formatFirebaseAuthError, isRunningInIframe } from '../firebase';
+import { ADMIN_EMAIL, formatSupabaseAuthError, isRunningInIframe } from '../supabase';
 import {
   CreativeCategory,
   GalleryImage,
@@ -316,12 +316,13 @@ export function EditorPage({
     creativeWorks,
     contactChannels,
     hasLocalOverrides,
+    supabaseConfigured,
     user,
     isAdminSignedIn,
     cloudSyncState,
     cloudError,
+    signInAdminWithEmailPassword,
     signInAdminWithGoogle,
-    signInAdminWithRedirect,
     signOutAdmin,
     syncLocalToCloud,
     updateProfileMedia,
@@ -391,9 +392,10 @@ export function EditorPage({
   };
 
   const [authLoading, setAuthLoading] = useState(false);
+  const [adminEmailInput, setAdminEmailInput] = useState(ADMIN_EMAIL);
+  const [adminPasswordInput, setAdminPasswordInput] = useState('');
   const [authDiagnostic, setAuthDiagnostic] = useState<{
     message: string;
-    canTryRedirect: boolean;
     isPopupOrIframeBlocked: boolean;
   } | null>(null);
 
@@ -415,17 +417,19 @@ export function EditorPage({
     }
   };
 
-  const handleAdminGoogleLogin = async () => {
+  const handleEmailPasswordLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!adminEmailInput.trim() || !adminPasswordInput) return;
     setAuthLoading(true);
     setAuthDiagnostic(null);
     try {
-      await signInAdminWithGoogle();
-      notify('Berhasil masuk ke Firebase Cloud sebagai admin.');
+      await signInAdminWithEmailPassword(adminEmailInput, adminPasswordInput);
+      setAdminPasswordInput('');
+      notify('Berhasil masuk ke Supabase sebagai admin.');
     } catch (err) {
-      const diag = formatFirebaseAuthError(err);
+      const diag = formatSupabaseAuthError(err);
       setAuthDiagnostic({
         message: diag.message,
-        canTryRedirect: diag.canTryRedirect,
         isPopupOrIframeBlocked: diag.isPopupOrIframeBlocked,
       });
       setStatusNotice(diag.message);
@@ -434,19 +438,20 @@ export function EditorPage({
     }
   };
 
-  const handleAdminRedirectLogin = async () => {
+  const handleAdminGoogleLogin = async () => {
     setAuthLoading(true);
     setAuthDiagnostic(null);
     try {
-      await signInAdminWithRedirect();
+      await signInAdminWithGoogle();
+      notify('Mengarahkan ke login Google Supabase...');
     } catch (err) {
-      const diag = formatFirebaseAuthError(err);
+      const diag = formatSupabaseAuthError(err);
       setAuthDiagnostic({
         message: diag.message,
-        canTryRedirect: false,
         isPopupOrIframeBlocked: diag.isPopupOrIframeBlocked,
       });
       setStatusNotice(diag.message);
+    } finally {
       setAuthLoading(false);
     }
   };
@@ -454,9 +459,9 @@ export function EditorPage({
   const handleSyncLocal = async () => {
     try {
       await syncLocalToCloud();
-      notify('Seluruh perubahan lokal berhasil disinkronkan ke database Firebase.');
+      notify('Seluruh perubahan lokal berhasil disinkronkan ke database Supabase.');
     } catch {
-      notify('Gagal menyinkronkan data lokal ke Firebase.');
+      notify('Gagal menyinkronkan data lokal ke Supabase.');
     }
   };
 
@@ -745,113 +750,145 @@ export function EditorPage({
       </header>
 
       <main className="relative z-10 mx-auto max-w-6xl px-6 py-8">
-        {/* Firebase Cloud Sync & Admin Auth Banner */}
-        <div className="liquid-glass flex flex-col justify-between gap-4 rounded-2xl p-5 sm:flex-row sm:items-center">
-          <div className="flex items-start gap-3">
-            <div className="liquid-glass-subtle flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-[#B5D45D]">
-              {isAdminSignedIn ? (
-                <Cloud className="h-5 w-5" />
-              ) : (
-                <CloudOff className="h-5 w-5 text-[#A1AA9B]" />
-              )}
-            </div>
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <p className="font-display text-sm font-bold text-[#F5F7EF]">
-                  {isAdminSignedIn
-                    ? 'Database Firebase Cloud Aktif'
-                    : 'Sinkronisasi Cloud Belum Terhubung'}
-                </p>
-                {isAdminSignedIn && (
-                  <span className="font-mono text-[11px] text-[#B5D45D]">
-                    {cloudSyncState === 'saving'
-                      ? 'Menyimpan ke cloud...'
-                      : cloudSyncState === 'synced'
-                        ? 'Tersimpan otomatis'
-                        : 'Siap menyimpan'}
-                  </span>
+        {/* Supabase Cloud Sync & Admin Auth Banner */}
+        <div className="liquid-glass flex flex-col gap-5 rounded-2xl p-5">
+          <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
+            <div className="flex items-start gap-3">
+              <div className="liquid-glass-subtle flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-[#B5D45D]">
+                {isAdminSignedIn ? (
+                  <Cloud className="h-5 w-5" />
+                ) : (
+                  <CloudOff className="h-5 w-5 text-[#A1AA9B]" />
                 )}
               </div>
-              <p className="mt-1 text-xs leading-relaxed text-[#A1AA9B]">
-                {isAdminSignedIn
-                  ? `Terhubung sebagai ${user?.email}. Setiap foto, dokumen, dan proyek yang Anda simpan langsung terbaca di semua perangkat dan link publik.`
-                  : user && !isAdminSignedIn
-                    ? `Akun saat ini (${user.email ?? 'tidak dikenal'}) bukan admin utama (${ADMIN_EMAIL}). Silakan masuk dengan akun admin agar perubahan tersimpan ke Firebase.`
-                    : `Masuk dengan akun Google admin (${ADMIN_EMAIL}) agar setiap unggahan foto dan link dokumentasi tersimpan permanen di Firebase dan tampil untuk semua pengunjung.`}
-              </p>
-              {(cloudError || authDiagnostic?.message) && (
-                <p className="mt-1.5 text-xs font-medium text-red-400">
-                  {authDiagnostic?.message || cloudError}
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="font-display text-sm font-bold text-[#F5F7EF]">
+                    {isAdminSignedIn
+                      ? 'Database Supabase Aktif'
+                      : !supabaseConfigured
+                        ? 'Menunggu Konfigurasi Environment Supabase'
+                        : 'Sinkronisasi Supabase Belum Terhubung'}
+                  </p>
+                  {isAdminSignedIn && (
+                    <span className="font-mono text-[11px] text-[#B5D45D]">
+                      {cloudSyncState === 'saving'
+                        ? 'Menyimpan ke Supabase...'
+                        : cloudSyncState === 'synced'
+                          ? 'Tersimpan otomatis'
+                          : 'Siap menyimpan'}
+                    </span>
+                  )}
+                </div>
+                <p className="mt-1 text-xs leading-relaxed text-[#A1AA9B]">
+                  {isAdminSignedIn
+                    ? `Terhubung sebagai ${user?.email}. Setiap foto, dokumen, dan proyek yang Anda simpan langsung masuk ke Supabase dan tampil di semua perangkat.`
+                    : !supabaseConfigured
+                      ? 'Tambahkan VITE_SUPABASE_URL dan VITE_SUPABASE_ANON_KEY pada environment variable Vercel / .env, lalu jalankan skrip supabase/schema.sql di Supabase SQL Editor.'
+                      : user && !isAdminSignedIn
+                        ? `Akun saat ini (${user.email ?? 'tidak dikenal'}) bukan admin utama (${ADMIN_EMAIL}). Silakan masuk dengan akun admin agar perubahan tersimpan ke Supabase.`
+                        : `Masuk dengan akun admin (${ADMIN_EMAIL}) agar setiap unggahan foto dan link dokumentasi tersimpan permanen di Supabase untuk semua pengunjung.`}
                 </p>
+                {(cloudError || authDiagnostic?.message) && (
+                  <p className="mt-1.5 text-xs font-medium text-red-400">
+                    {authDiagnostic?.message || cloudError}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+              {isAdminSignedIn && hasLocalOverrides && (
+                <button
+                  type="button"
+                  onClick={handleSyncLocal}
+                  disabled={cloudSyncState === 'saving'}
+                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-[#B5D45D] px-3.5 py-2 text-xs font-semibold text-[#101510] hover:bg-[#DCECB8] disabled:opacity-50"
+                >
+                  <RefreshCw className="h-3.5 w-3.5" />
+                  <span>Sinkronkan Draft Lokal ke Cloud</span>
+                </button>
               )}
-              {!isAdminSignedIn && inIframe && (
-                <p className="mt-1.5 text-[11px] leading-relaxed text-[#A1AA9B]">
-                  Catatan: Login Google di dalam frame pratinjau sering diblokir oleh kebijakan browser. Jika tombol masuk gagal, buka halaman ini di tab browser baru.
-                </p>
+
+              {isAdminSignedIn && (
+                <button
+                  type="button"
+                  onClick={() => void signOutAdmin()}
+                  className="liquid-glass-subtle liquid-glass-interactive inline-flex min-h-[38px] items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-medium text-[#A1AA9B] hover:text-[#F5F7EF]"
+                >
+                  <LogOut className="h-3.5 w-3.5" />
+                  <span>Keluar Admin</span>
+                </button>
               )}
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-            {isAdminSignedIn && hasLocalOverrides && (
-              <button
-                type="button"
-                onClick={handleSyncLocal}
-                disabled={cloudSyncState === 'saving'}
-                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-[#B5D45D] px-3.5 py-2 text-xs font-semibold text-[#101510] hover:bg-[#DCECB8] disabled:opacity-50"
-              >
-                <RefreshCw className="h-3.5 w-3.5" />
-                <span>Sinkronkan Draft Lokal ke Cloud</span>
-              </button>
-            )}
+          {!isAdminSignedIn && supabaseConfigured && (
+            <form
+              onSubmit={handleEmailPasswordLogin}
+              className="flex flex-col gap-3 border-t border-[#343D30]/70 pt-4 sm:flex-row sm:items-end"
+            >
+              <div className="flex-1">
+                <label className="block font-mono text-[11px] text-[#A1AA9B]">
+                  Email Admin Supabase
+                </label>
+                <input
+                  type="email"
+                  required
+                  value={adminEmailInput}
+                  onChange={(e) => setAdminEmailInput(e.target.value)}
+                  placeholder={ADMIN_EMAIL}
+                  className="mt-1 w-full rounded-lg border border-[#343D30] bg-[#101510] px-3 py-2 text-xs text-[#F5F7EF]"
+                />
+              </div>
 
-            {!isAdminSignedIn ? (
-              <>
+              <div className="flex-1">
+                <label className="block font-mono text-[11px] text-[#A1AA9B]">
+                  Password Admin
+                </label>
+                <input
+                  type="password"
+                  required
+                  value={adminPasswordInput}
+                  onChange={(e) => setAdminPasswordInput(e.target.value)}
+                  placeholder="Masukkan password akun Supabase"
+                  className="mt-1 w-full rounded-lg border border-[#343D30] bg-[#101510] px-3 py-2 text-xs text-[#F5F7EF]"
+                />
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="submit"
+                  disabled={authLoading}
+                  className="inline-flex min-h-[38px] items-center gap-2 rounded-lg bg-[#B5D45D] px-4 py-2 text-xs font-semibold text-[#101510] hover:bg-[#DCECB8] disabled:opacity-50"
+                >
+                  <LogIn className="h-3.5 w-3.5" />
+                  <span>{authLoading ? 'Menghubungkan...' : 'Masuk Admin'}</span>
+                </button>
+
                 <button
                   type="button"
                   onClick={handleAdminGoogleLogin}
                   disabled={authLoading}
-                  className="inline-flex min-h-[40px] items-center gap-2 rounded-lg bg-[#B5D45D] px-4 py-2 text-xs font-semibold text-[#101510] hover:bg-[#DCECB8] disabled:opacity-50"
+                  className="liquid-glass-subtle liquid-glass-interactive inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#343D30] px-3.5 py-2 text-xs font-medium text-[#DCECB8] hover:border-[#B5D45D] disabled:opacity-50"
                 >
-                  <LogIn className="h-3.5 w-3.5" />
-                  <span>{authLoading ? 'Menghubungkan...' : 'Masuk Google Admin'}</span>
+                  <span>Google OAuth</span>
                 </button>
 
-                {(inIframe || authDiagnostic?.isPopupOrIframeBlocked) && (
+                {inIframe && (
                   <a
                     href={standaloneEditorUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="liquid-glass-subtle liquid-glass-interactive inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-[#B5D45D]/40 px-3.5 py-2 text-xs font-medium text-[#DCECB8] hover:border-[#B5D45D] hover:text-[#F5F7EF]"
+                    className="liquid-glass-subtle liquid-glass-interactive inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#B5D45D]/40 px-3 py-2 text-xs font-medium text-[#DCECB8] hover:border-[#B5D45D]"
                   >
                     <ExternalLink className="h-3.5 w-3.5" />
-                    <span>Buka di Tab Baru</span>
+                    <span>Tab Baru</span>
                   </a>
                 )}
-
-                {!inIframe && authDiagnostic?.canTryRedirect && (
-                  <button
-                    type="button"
-                    onClick={handleAdminRedirectLogin}
-                    disabled={authLoading}
-                    className="liquid-glass-subtle liquid-glass-interactive inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-[#B5D45D]/40 px-3.5 py-2 text-xs font-medium text-[#DCECB8] hover:border-[#B5D45D] hover:text-[#F5F7EF] disabled:opacity-50"
-                  >
-                    <RefreshCw className="h-3.5 w-3.5" />
-                    <span>Login Mode Redirect</span>
-                  </button>
-                )}
-              </>
-            ) : (
-              <button
-                type="button"
-                onClick={() => void signOutAdmin()}
-                className="liquid-glass-subtle liquid-glass-interactive inline-flex min-h-[38px] items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-medium text-[#A1AA9B] hover:text-[#F5F7EF]"
-              >
-                <LogOut className="h-3.5 w-3.5" />
-                <span>Keluar Google</span>
-              </button>
-            )}
-          </div>
+              </div>
+            </form>
+          )}
         </div>
 
         {statusNotice && (

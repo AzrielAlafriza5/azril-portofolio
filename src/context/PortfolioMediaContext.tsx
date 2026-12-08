@@ -1,33 +1,11 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  User,
-  getRedirectResult,
-  onAuthStateChanged,
-  signInWithPopup,
-  signInWithRedirect,
-  signOut,
-} from 'firebase/auth';
-import {
-  DocumentReference,
-  collection,
-  deleteDoc,
-  doc,
-  getDoc,
-  limit,
-  onSnapshot,
-  query,
-  serverTimestamp,
-  setDoc,
-  updateDoc,
-  where,
-} from 'firebase/firestore';
+import { User } from '@supabase/supabase-js';
 import {
   AchievementItem,
   ContactChannel,
   CreativeWorkItem,
   GalleryImage,
   ImageTransform,
-  ProfileConfig,
   ProjectItem,
 } from '../types/portfolio';
 import { profileConfig as defaultProfile } from '../data/profile';
@@ -37,14 +15,12 @@ import { creativeWorksData as defaultCreativeWorks } from '../data/creativeWorks
 import { contactChannelsData as defaultContactChannels } from '../data/contact';
 import {
   ADMIN_EMAIL,
-  OperationType,
-  auth,
-  db,
-  formatFirebaseAuthError,
-  googleProvider,
-  handleFirestoreError,
+  MEDIA_BUCKET,
+  formatSupabaseAuthError,
   isRunningInIframe,
-} from '../firebase';
+  isSupabaseConfigured,
+  supabase,
+} from '../supabase';
 import { compressDataUrl } from '../utils/mediaCompression';
 
 const STORAGE_KEY = 'azril_portfolio_media_v1';
@@ -117,25 +93,73 @@ interface CloudAchievementDoc {
   ownerUid: string;
 }
 
+interface ProjectRow {
+  id: string;
+  number: string;
+  slug: string;
+  title: string;
+  category: string;
+  year: string | null;
+  short_description: string;
+  problem_statement: string;
+  solution: string;
+  contribution: string;
+  features: string[] | null;
+  technologies: string[] | null;
+  cover_image: string;
+  cover_fit_mode: 'cover' | 'contain' | null;
+  gallery: GalleryImage[] | null;
+  document_url: string;
+  document_label: string;
+  sort_order: number;
+  is_published: boolean;
+  is_deleted: boolean;
+  owner_uid: string | null;
+}
+
+interface CreativeRow {
+  id: string;
+  title: string;
+  category: CreativeWorkItem['category'];
+  year: string | null;
+  description: string;
+  aspect_class: CreativeWorkItem['aspectClass'];
+  cover_image: string;
+  images: GalleryImage[] | null;
+  work_url: string;
+  sort_order: number;
+  is_published: boolean;
+  is_deleted: boolean;
+  owner_uid: string | null;
+}
+
+interface AchievementRow {
+  id: string;
+  images: GalleryImage[] | null;
+  is_published: boolean;
+  owner_uid: string | null;
+}
+
 export type NewProjectInput = Omit<ProjectItem, 'id' | 'number' | 'slug'>;
 export type NewCreativeWorkInput = Omit<CreativeWorkItem, 'id'>;
 export type CloudSyncState = 'idle' | 'saving' | 'synced' | 'error';
 
 interface PortfolioMediaContextValue {
-  profile: ProfileConfig;
+  profile: typeof defaultProfile;
   projects: ProjectItem[];
   achievements: AchievementItem[];
   creativeWorks: CreativeWorkItem[];
   contactChannels: ContactChannel[];
   hasLocalOverrides: boolean;
+  supabaseConfigured: boolean;
   authReady: boolean;
   user: User | null;
   isAdminSignedIn: boolean;
   cloudReady: boolean;
   cloudSyncState: CloudSyncState;
   cloudError: string;
+  signInAdminWithEmailPassword: (email: string, password: string) => Promise<void>;
   signInAdminWithGoogle: () => Promise<void>;
-  signInAdminWithRedirect: () => Promise<void>;
   signOutAdmin: () => Promise<void>;
   syncLocalToCloud: () => Promise<void>;
   updateProfileMedia: (patch: {
@@ -212,7 +236,7 @@ function cleanTransform(t?: ImageTransform): ImageTransform | undefined {
 function cleanGalleryImage(img: GalleryImage): GalleryImage {
   const cleaned: GalleryImage = {
     id: sanitizeId(img.id || `img-${Date.now()}`),
-    src: (img.src || '').slice(0, 512),
+    src: (img.src || '').slice(0, 2048),
     caption: (img.caption || '').slice(0, 300),
     kind: img.kind || 'screenshot',
     fitMode: img.fitMode === 'contain' ? 'contain' : 'cover',
@@ -226,6 +250,64 @@ function cleanGalleryImage(img: GalleryImage): GalleryImage {
   return cleaned;
 }
 
+function dataUrlToBlob(dataUrl: string, fallbackMime = 'image/webp'): { blob: Blob; mimeType: string } {
+  const commaIdx = dataUrl.indexOf(',');
+  const header = commaIdx >= 0 ? dataUrl.slice(0, commaIdx) : '';
+  const body = commaIdx >= 0 ? dataUrl.slice(commaIdx + 1) : dataUrl;
+  const mimeMatch = /^data:([^;]+);/i.exec(header);
+  const mimeType = mimeMatch?.[1] || fallbackMime;
+  const byteString = atob(body);
+  const bytes = new Uint8Array(byteString.length);
+  for (let i = 0; i < byteString.length; i++) {
+    bytes[i] = byteString.charCodeAt(i);
+  }
+  return { blob: new Blob([bytes], { type: mimeType }), mimeType };
+}
+
+function rowToCloudProject(row: ProjectRow): CloudProjectDoc {
+  return {
+    id: row.id,
+    number: row.number || '01',
+    slug: row.slug,
+    title: row.title,
+    category: row.category,
+    year: row.year ?? undefined,
+    shortDescription: row.short_description ?? '',
+    problemStatement: row.problem_statement ?? '',
+    solution: row.solution ?? '',
+    contribution: row.contribution ?? '',
+    features: Array.isArray(row.features) ? row.features : [],
+    technologies: Array.isArray(row.technologies) ? row.technologies : [],
+    coverImage: row.cover_image ?? '',
+    coverFitMode: row.cover_fit_mode || 'cover',
+    gallery: Array.isArray(row.gallery) ? row.gallery : [],
+    documentUrl: row.document_url ?? '',
+    documentLabel: row.document_label ?? 'Lihat Dokumen Asli',
+    sortOrder: row.sort_order ?? 0,
+    isPublished: row.is_published ?? true,
+    isDeleted: row.is_deleted ?? false,
+    ownerUid: row.owner_uid ?? '',
+  };
+}
+
+function rowToCloudCreative(row: CreativeRow): CloudCreativeDoc {
+  return {
+    id: row.id,
+    title: row.title,
+    category: row.category,
+    year: row.year ?? undefined,
+    description: row.description ?? '',
+    aspectClass: row.aspect_class || 'tall',
+    coverImage: row.cover_image ?? '',
+    images: Array.isArray(row.images) ? row.images : [],
+    workUrl: row.work_url ?? '',
+    sortOrder: row.sort_order ?? 0,
+    isPublished: row.is_published ?? true,
+    isDeleted: row.is_deleted ?? false,
+    ownerUid: row.owner_uid ?? '',
+  };
+}
+
 export function PortfolioMediaProvider({ children }: { children: React.ReactNode }) {
   const [overrides, setOverrides] = useState<PersistedOverrides>(() => {
     if (typeof window === 'undefined') return {};
@@ -237,7 +319,7 @@ export function PortfolioMediaProvider({ children }: { children: React.ReactNode
     return loadMediaCache();
   });
 
-  // Cloud states loaded from Firestore for all visitors
+  // Cloud states loaded from Supabase for all visitors
   const [cloudProfile, setCloudProfile] = useState<CloudProfileDoc | null>(null);
   const [cloudContacts, setCloudContacts] = useState<
     Record<string, { value: string; url: string }> | null
@@ -245,11 +327,11 @@ export function PortfolioMediaProvider({ children }: { children: React.ReactNode
   const [cloudProjects, setCloudProjects] = useState<Record<string, CloudProjectDoc>>({});
   const [cloudCreatives, setCloudCreatives] = useState<Record<string, CloudCreativeDoc>>({});
   const [cloudAchievements, setCloudAchievements] = useState<Record<string, CloudAchievementDoc>>({});
-  const [cloudReady, setCloudReady] = useState(false);
+  const [cloudReady, setCloudReady] = useState(!isSupabaseConfigured);
 
-  // Firebase Auth & Cloud sync status
+  // Supabase Auth & Sync status
   const [user, setUser] = useState<User | null>(null);
-  const [authReady, setAuthReady] = useState(false);
+  const [authReady, setAuthReady] = useState(!isSupabaseConfigured);
   const [cloudSyncState, setCloudSyncState] = useState<CloudSyncState>('idle');
   const [cloudError, setCloudError] = useState('');
 
@@ -257,7 +339,7 @@ export function PortfolioMediaProvider({ children }: { children: React.ReactNode
   const dataUrlRefMapRef = useRef<Map<string, string>>(new Map());
 
   const isAdminSignedIn = Boolean(
-    user && user.emailVerified && user.email?.toLowerCase() === ADMIN_EMAIL.toLowerCase()
+    user && user.email?.toLowerCase() === ADMIN_EMAIL.toLowerCase()
   );
 
   // Persist local draft overrides
@@ -285,187 +367,171 @@ export function PortfolioMediaProvider({ children }: { children: React.ReactNode
     }
   }, [mediaMap]);
 
-  // Auth listener & redirect completion check
+  // Supabase Auth listener
   useEffect(() => {
-    void getRedirectResult(auth).catch((err) => {
-      const diag = formatFirebaseAuthError(err);
-      setCloudError(diag.message);
-    });
-
-    const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
-      setUser(currentUser);
+    if (!supabase) {
       setAuthReady(true);
-      if (currentUser) {
+      return;
+    }
+
+    let active = true;
+    void supabase.auth
+      .getSession()
+      .then(({ data, error }) => {
+        if (!active) return;
+        if (error) {
+          setCloudError(formatSupabaseAuthError(error).message);
+        }
+        setUser(data.session?.user ?? null);
+        setAuthReady(true);
+      })
+      .catch(() => {
+        if (active) setAuthReady(true);
+      });
+
+    const { data: authListener } = supabase.auth.onAuthStateChange((_event, session) => {
+      setUser(session?.user ?? null);
+      setAuthReady(true);
+      if (session?.user) {
         setCloudError('');
       }
     });
-    return unsubscribe;
-  }, []);
-
-  // Live Firestore subscriptions for public & admin views
-  useEffect(() => {
-    let profileLoaded = false;
-    let projectsLoaded = false;
-    const markReady = () => {
-      if (profileLoaded && projectsLoaded) {
-        setCloudReady(true);
-      }
-    };
-
-    const unsubProfile = onSnapshot(
-      doc(db, 'siteConfig', 'profile'),
-      (snap) => {
-        if (snap.exists()) {
-          const data = snap.data() as CloudProfileDoc;
-          setCloudProfile({
-            profileImage: data.profileImage ?? '',
-            profileTransform: data.profileTransform,
-            cvUrl: data.cvUrl ?? '',
-          });
-        }
-        profileLoaded = true;
-        markReady();
-      },
-      (err) => {
-        profileLoaded = true;
-        markReady();
-        if (err.code === 'permission-denied') {
-          handleFirestoreError(err, OperationType.GET, 'siteConfig/profile');
-        }
-      }
-    );
-
-    const unsubContact = onSnapshot(
-      doc(db, 'siteConfig', 'contact'),
-      (snap) => {
-        if (snap.exists()) {
-          const data = snap.data() as {
-            channels?: { id: string; value: string; url: string }[];
-          };
-          if (Array.isArray(data.channels)) {
-            const nextMap: Record<string, { value: string; url: string }> = {};
-            for (const ch of data.channels) {
-              if (ch && ch.id) {
-                nextMap[ch.id] = {
-                  value: String(ch.value ?? ''),
-                  url: String(ch.url ?? ''),
-                };
-              }
-            }
-            setCloudContacts(nextMap);
-          }
-        }
-      },
-      (err) => {
-        if (err.code === 'permission-denied') {
-          handleFirestoreError(err, OperationType.GET, 'siteConfig/contact');
-        }
-      }
-    );
-
-    const projectsQ = query(
-      collection(db, 'projects'),
-      where('isPublished', '==', true),
-      limit(50)
-    );
-    const unsubProjects = onSnapshot(
-      projectsQ,
-      (snap) => {
-        const next: Record<string, CloudProjectDoc> = {};
-        for (const docSnap of snap.docs) {
-          next[docSnap.id] = docSnap.data() as CloudProjectDoc;
-        }
-        setCloudProjects(next);
-        projectsLoaded = true;
-        markReady();
-      },
-      (err) => {
-        projectsLoaded = true;
-        markReady();
-        if (err.code === 'permission-denied') {
-          handleFirestoreError(err, OperationType.LIST, 'projects');
-        }
-      }
-    );
-
-    const creativeQ = query(
-      collection(db, 'creativeWorks'),
-      where('isPublished', '==', true),
-      limit(50)
-    );
-    const unsubCreative = onSnapshot(
-      creativeQ,
-      (snap) => {
-        const next: Record<string, CloudCreativeDoc> = {};
-        for (const docSnap of snap.docs) {
-          next[docSnap.id] = docSnap.data() as CloudCreativeDoc;
-        }
-        setCloudCreatives(next);
-      },
-      (err) => {
-        if (err.code === 'permission-denied') {
-          handleFirestoreError(err, OperationType.LIST, 'creativeWorks');
-        }
-      }
-    );
-
-    const achievementsQ = query(
-      collection(db, 'achievements'),
-      where('isPublished', '==', true),
-      limit(50)
-    );
-    const unsubAchievements = onSnapshot(
-      achievementsQ,
-      (snap) => {
-        const next: Record<string, CloudAchievementDoc> = {};
-        for (const docSnap of snap.docs) {
-          next[docSnap.id] = docSnap.data() as CloudAchievementDoc;
-        }
-        setCloudAchievements(next);
-      },
-      (err) => {
-        if (err.code === 'permission-denied') {
-          handleFirestoreError(err, OperationType.LIST, 'achievements');
-        }
-      }
-    );
 
     return () => {
-      unsubProfile();
-      unsubContact();
-      unsubProjects();
-      unsubCreative();
-      unsubAchievements();
+      active = false;
+      authListener.subscription.unsubscribe();
     };
   }, []);
 
-  // Resolve any `media://<id>` URLs referenced by cloud docs
+  // Load all public portfolio data from Supabase
+  const refreshCloudData = useCallback(async () => {
+    if (!supabase) {
+      setCloudReady(true);
+      return;
+    }
+
+    try {
+      const [configRes, projRes, creativeRes, achRes] = await Promise.all([
+        supabase.from('site_config').select('key, payload'),
+        supabase.from('projects').select('*').eq('is_published', true).limit(100),
+        supabase.from('creative_works').select('*').eq('is_published', true).limit(100),
+        supabase.from('achievements').select('*').eq('is_published', true).limit(100),
+      ]);
+
+      if (!configRes.error && Array.isArray(configRes.data)) {
+        for (const row of configRes.data) {
+          if (row.key === 'profile' && row.payload) {
+            const p = row.payload as Partial<CloudProfileDoc>;
+            setCloudProfile({
+              profileImage: p.profileImage ?? '',
+              profileTransform: p.profileTransform,
+              cvUrl: p.cvUrl ?? '',
+            });
+          } else if (row.key === 'contact' && row.payload) {
+            const payload = row.payload as {
+              channels?: { id: string; value: string; url: string }[];
+            };
+            if (Array.isArray(payload.channels)) {
+              const nextMap: Record<string, { value: string; url: string }> = {};
+              for (const ch of payload.channels) {
+                if (ch && ch.id) {
+                  nextMap[ch.id] = {
+                    value: String(ch.value ?? ''),
+                    url: String(ch.url ?? ''),
+                  };
+                }
+              }
+              setCloudContacts(nextMap);
+            }
+          }
+        }
+      }
+
+      if (!projRes.error && Array.isArray(projRes.data)) {
+        const next: Record<string, CloudProjectDoc> = {};
+        for (const row of projRes.data as ProjectRow[]) {
+          next[row.id] = rowToCloudProject(row);
+        }
+        setCloudProjects(next);
+      }
+
+      if (!creativeRes.error && Array.isArray(creativeRes.data)) {
+        const next: Record<string, CloudCreativeDoc> = {};
+        for (const row of creativeRes.data as CreativeRow[]) {
+          next[row.id] = rowToCloudCreative(row);
+        }
+        setCloudCreatives(next);
+      }
+
+      if (!achRes.error && Array.isArray(achRes.data)) {
+        const next: Record<string, CloudAchievementDoc> = {};
+        for (const row of achRes.data as AchievementRow[]) {
+          next[row.id] = {
+            id: row.id,
+            images: Array.isArray(row.images) ? row.images : [],
+            isPublished: row.is_published ?? true,
+            ownerUid: row.owner_uid ?? '',
+          };
+        }
+        setCloudAchievements(next);
+      }
+    } catch {
+      // Keep defaults / cached data on transient network errors
+    } finally {
+      setCloudReady(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    void refreshCloudData();
+    const client = supabase;
+    if (!client) return;
+
+    const channel = client
+      .channel('portfolio-public-sync')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'site_config' }, () => {
+        void refreshCloudData();
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'projects' }, () => {
+        void refreshCloudData();
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'creative_works' }, () => {
+        void refreshCloudData();
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'achievements' }, () => {
+        void refreshCloudData();
+      })
+      .subscribe();
+
+    return () => {
+      void client.removeChannel(channel);
+    };
+  }, [refreshCloudData]);
+
+  // Resolve any `media://<id>` fallback URLs stored in `portfolio_media`
   const ensureMediaResolved = useCallback(
     (src: string | undefined) => {
-      if (!src || !src.startsWith(MEDIA_REF_PREFIX)) return;
+      const client = supabase;
+      if (!client || !src || !src.startsWith(MEDIA_REF_PREFIX)) return;
       const mediaId = src.slice(MEDIA_REF_PREFIX.length);
       if (!mediaId || mediaMap[mediaId] || fetchingMediaIdsRef.current.has(mediaId)) return;
 
       fetchingMediaIdsRef.current.add(mediaId);
-      const docPath = `portfolioMedia/${mediaId}`;
-      getDoc(doc(db, 'portfolioMedia', mediaId))
-        .then((snap) => {
-          if (snap.exists()) {
-            const data = snap.data() as { dataUrl?: string };
-            if (data.dataUrl) {
-              dataUrlRefMapRef.current.set(data.dataUrl, src);
-              setMediaMap((prev) => ({ ...prev, [mediaId]: data.dataUrl! }));
-            }
+      void (async () => {
+        try {
+          const { data } = await client
+            .from('portfolio_media')
+            .select('data_url')
+            .eq('id', mediaId)
+            .maybeSingle();
+          if (data?.data_url) {
+            dataUrlRefMapRef.current.set(data.data_url, src);
+            setMediaMap((prev) => ({ ...prev, [mediaId]: data.data_url }));
           }
-        })
-        .catch((err) => {
-          if (err?.code === 'permission-denied') {
-            handleFirestoreError(err, OperationType.GET, docPath);
-          }
-        })
-        .finally(() => {
+        } finally {
           fetchingMediaIdsRef.current.delete(mediaId);
-        });
+        }
+      })();
     },
     [mediaMap]
   );
@@ -496,37 +562,66 @@ export function PortfolioMediaProvider({ children }: { children: React.ReactNode
     [mediaMap]
   );
 
-  // Upload local data URL image to /portfolioMedia/{mediaId} and return media://<mediaId>
+  // Upload local data URL image to Supabase Storage bucket (`portfolio-media`)
+  // with fallback to `portfolio_media` table if the bucket hasn't been created yet.
   const prepareImageRefForCloud = useCallback(
     async (src: string, uid: string): Promise<string> => {
       if (!src) return '';
       if (src.startsWith(MEDIA_REF_PREFIX)) return src;
       if (!src.startsWith('data:image/')) {
-        return src.slice(0, 512);
+        return src.slice(0, 2048);
       }
 
       const existingRef = dataUrlRefMapRef.current.get(src);
       if (existingRef) return existingRef;
 
-      const compressed = await compressDataUrl(src);
-      if (compressed.dataUrl.length > 445000) {
-        throw new Error('Ukuran gambar terlalu besar setelah kompresi. Gunakan gambar dengan resolusi lebih kecil.');
+      if (!supabase) {
+        throw new Error('Supabase belum dikonfigurasi.');
       }
-      const mediaId = `media-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-      const mediaDocRef = doc(db, 'portfolioMedia', mediaId);
 
-      try {
-        await setDoc(mediaDocRef, {
-          id: mediaId,
-          dataUrl: compressed.dataUrl,
-          mimeType: compressed.mimeType,
-          isPublic: true,
-          ownerUid: uid,
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
+      const compressed = await compressDataUrl(src);
+      const mediaId = `media-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+      const { blob, mimeType } = dataUrlToBlob(compressed.dataUrl, compressed.mimeType);
+      const ext = mimeType.includes('webp') ? 'webp' : mimeType.includes('png') ? 'png' : 'jpg';
+      const storagePath = `uploads/${uid}/${mediaId}.${ext}`;
+
+      const uploadRes = await supabase.storage
+        .from(MEDIA_BUCKET)
+        .upload(storagePath, blob, {
+          contentType: mimeType,
+          cacheControl: '31536000',
+          upsert: true,
         });
-      } catch (err) {
-        handleFirestoreError(err, OperationType.CREATE, `portfolioMedia/${mediaId}`);
+
+      if (!uploadRes.error) {
+        const { data: pubData } = supabase.storage.from(MEDIA_BUCKET).getPublicUrl(storagePath);
+        if (pubData?.publicUrl) {
+          dataUrlRefMapRef.current.set(src, pubData.publicUrl);
+          return pubData.publicUrl;
+        }
+      }
+
+      // Fallback to portfolio_media table if Storage bucket isn't ready
+      if (compressed.dataUrl.length > 445000) {
+        throw new Error(
+          uploadRes.error?.message ||
+            'Ukuran gambar terlalu besar. Pastikan Storage bucket "portfolio-media" sudah dibuat di Supabase.'
+        );
+      }
+
+      const insertRes = await supabase.from('portfolio_media').upsert({
+        id: mediaId,
+        data_url: compressed.dataUrl,
+        mime_type: compressed.mimeType,
+        is_public: true,
+        owner_uid: uid,
+        updated_at: new Date().toISOString(),
+      });
+
+      if (insertRes.error) {
+        throw new Error(
+          `Gagal menyimpan gambar ke Supabase (${insertRes.error.message}). Pastikan SQL schema & RLS sudah dijalankan.`
+        );
       }
 
       const refUrl = `${MEDIA_REF_PREFIX}${mediaId}`;
@@ -537,37 +632,8 @@ export function PortfolioMediaProvider({ children }: { children: React.ReactNode
     []
   );
 
-  const upsertWithTimestamps = useCallback(
-    async (
-      docRef: DocumentReference,
-      path: string,
-      createPayload: Record<string, unknown>,
-      updatePayload: Record<string, unknown>
-    ) => {
-      try {
-        const snap = await getDoc(docRef);
-        if (snap.exists()) {
-          await updateDoc(docRef, {
-            ...updatePayload,
-            updatedAt: serverTimestamp(),
-          });
-        } else {
-          await setDoc(docRef, {
-            ...createPayload,
-            createdAt: serverTimestamp(),
-            updatedAt: serverTimestamp(),
-          });
-        }
-      } catch (err) {
-        handleFirestoreError(err, OperationType.WRITE, path);
-      }
-    },
-    []
-  );
-
-  // Merged resolved data exposed to the entire app:
-  // Priority: Cloud Firestore data -> Local pending overrides (if not synced yet) -> Static defaults
-  const profile: ProfileConfig = useMemo(() => {
+  // Merged resolved data exposed to the entire app
+  const profile = useMemo(() => {
     const rawProfileImg =
       overrides.profileImage !== undefined
         ? overrides.profileImage
@@ -720,7 +786,7 @@ export function PortfolioMediaProvider({ children }: { children: React.ReactNode
     });
   }, [overrides.contactChannels, cloudContacts]);
 
-  // Firestore Write Helpers (only active when signed in as Admin)
+  // Supabase Write Helpers (only active when signed in as Admin)
   const runCloudTask = useCallback(async (task: () => Promise<void>) => {
     setCloudSyncState('saving');
     setCloudError('');
@@ -729,229 +795,294 @@ export function PortfolioMediaProvider({ children }: { children: React.ReactNode
       setCloudSyncState('synced');
     } catch (err) {
       setCloudSyncState('error');
-      const msg = err instanceof Error ? err.message : 'Gagal menyimpan ke Firebase Firestore.';
+      const msg = err instanceof Error ? err.message : 'Gagal menyimpan ke Supabase.';
       setCloudError(msg);
+      throw err;
     }
   }, []);
 
   const persistProfileToCloud = useCallback(
     async (nextProfile: { profileImage: string; profileTransform?: ImageTransform; cvUrl: string }) => {
-      if (!isAdminSignedIn || !user) return;
+      const client = supabase;
+      if (!client || !isAdminSignedIn || !user) return;
       await runCloudTask(async () => {
-        const safeImgRef = await prepareImageRefForCloud(nextProfile.profileImage, user.uid);
+        const safeImgRef = await prepareImageRefForCloud(nextProfile.profileImage, user.id);
         const cleanedT = cleanTransform(nextProfile.profileTransform);
-        const docRef = doc(db, 'siteConfig', 'profile');
-        const payload = {
-          profileImage: safeImgRef.slice(0, 512),
+        const payload: CloudProfileDoc = {
+          profileImage: safeImgRef.slice(0, 2048),
           ...(cleanedT ? { profileTransform: cleanedT } : {}),
           cvUrl: (nextProfile.cvUrl || '').slice(0, 1024),
-          updatedBy: user.uid,
         };
-        await upsertWithTimestamps(docRef, 'siteConfig/profile', payload, payload);
+
+        const { error } = await client.from('site_config').upsert({
+          key: 'profile',
+          payload,
+          updated_by: user.id,
+          updated_at: new Date().toISOString(),
+        });
+        if (error) {
+          throw new Error(`Gagal menyimpan profil ke Supabase (${error.message}).`);
+        }
+        setCloudProfile(payload);
       });
     },
-    [isAdminSignedIn, user, runCloudTask, prepareImageRefForCloud, upsertWithTimestamps]
+    [isAdminSignedIn, user, runCloudTask, prepareImageRefForCloud]
   );
 
   const persistProjectToCloud = useCallback(
     async (item: ProjectItem, sortOrder: number, isDeleted = false) => {
-      if (!isAdminSignedIn || !user) return;
+      const client = supabase;
+      if (!client || !isAdminSignedIn || !user) return;
       await runCloudTask(async () => {
         const pid = sanitizeId(item.id);
-        const safeCover = await prepareImageRefForCloud(item.coverImage, user.uid);
+        const safeCover = await prepareImageRefForCloud(item.coverImage, user.id);
         const rawGallery = (item.gallery ?? []).slice(0, 20);
         const safeGallery: GalleryImage[] = [];
         for (const g of rawGallery) {
-          const safeSrc = await prepareImageRefForCloud(g.src, user.uid);
+          const safeSrc = await prepareImageRefForCloud(g.src, user.id);
           safeGallery.push(cleanGalleryImage({ ...g, src: safeSrc }));
         }
 
-        const baseFields: Record<string, unknown> = {
+        const row: ProjectRow = {
+          id: pid,
           number: (item.number || '01').slice(0, 16),
           slug: slugify(item.slug || item.title),
           title: (item.title.trim() || 'Proyek Portofolio').slice(0, 180),
           category: (item.category.trim() || 'Web Development').slice(0, 120),
-          ...(item.year?.trim() ? { year: item.year.trim().slice(0, 32) } : {}),
-          shortDescription: (item.shortDescription || '').slice(0, 600),
-          problemStatement: (item.problemStatement || '').slice(0, 2000),
+          year: item.year?.trim() ? item.year.trim().slice(0, 32) : null,
+          short_description: (item.shortDescription || '').slice(0, 600),
+          problem_statement: (item.problemStatement || '').slice(0, 2000),
           solution: (item.solution || '').slice(0, 2000),
           contribution: (item.contribution || '').slice(0, 2000),
           features: (item.features ?? []).slice(0, 20).map((f) => String(f).slice(0, 300)),
           technologies: (item.technologies ?? []).slice(0, 20).map((t) => String(t).slice(0, 80)),
-          coverImage: safeCover.slice(0, 512),
-          ...(item.coverFitMode === 'cover' || item.coverFitMode === 'contain'
-            ? { coverFitMode: item.coverFitMode }
-            : {}),
+          cover_image: safeCover.slice(0, 2048),
+          cover_fit_mode:
+            item.coverFitMode === 'cover' || item.coverFitMode === 'contain'
+              ? item.coverFitMode
+              : null,
           gallery: safeGallery,
-          documentUrl: (item.documentUrl || '').slice(0, 1024),
-          documentLabel: (item.documentLabel || 'Lihat Dokumen Asli').slice(0, 120),
-          sortOrder,
-          isPublished: true,
-          isDeleted,
+          document_url: (item.documentUrl || '').slice(0, 1024),
+          document_label: (item.documentLabel || 'Lihat Dokumen Asli').slice(0, 120),
+          sort_order: sortOrder,
+          is_published: true,
+          is_deleted: isDeleted,
+          owner_uid: user.id,
         };
 
-        const docRef = doc(db, 'projects', pid);
-        await upsertWithTimestamps(
-          docRef,
-          `projects/${pid}`,
-          {
-            ...baseFields,
-            id: pid,
-            ownerUid: user.uid,
-          },
-          baseFields
-        );
+        const { error } = await client.from('projects').upsert({
+          ...row,
+          updated_at: new Date().toISOString(),
+        });
+        if (error) {
+          throw new Error(`Gagal menyimpan proyek ke Supabase (${error.message}).`);
+        }
+
+        const cloudDoc = rowToCloudProject(row);
+        setCloudProjects((prev) => ({ ...prev, [pid]: cloudDoc }));
       });
     },
-    [isAdminSignedIn, user, runCloudTask, prepareImageRefForCloud, upsertWithTimestamps]
+    [isAdminSignedIn, user, runCloudTask, prepareImageRefForCloud]
   );
 
   const persistCreativeToCloud = useCallback(
     async (item: CreativeWorkItem, sortOrder: number, isDeleted = false) => {
-      if (!isAdminSignedIn || !user) return;
+      const client = supabase;
+      if (!client || !isAdminSignedIn || !user) return;
       await runCloudTask(async () => {
         const wid = sanitizeId(item.id);
-        const safeCover = await prepareImageRefForCloud(item.coverImage, user.uid);
+        const safeCover = await prepareImageRefForCloud(item.coverImage, user.id);
         const rawImgs = (item.images ?? []).slice(0, 20);
         const safeImgs: GalleryImage[] = [];
         for (const g of rawImgs) {
-          const safeSrc = await prepareImageRefForCloud(g.src, user.uid);
+          const safeSrc = await prepareImageRefForCloud(g.src, user.id);
           safeImgs.push(cleanGalleryImage({ ...g, src: safeSrc }));
         }
 
-        const baseFields: Record<string, unknown> = {
+        const row: CreativeRow = {
+          id: wid,
           title: (item.title.trim() || 'Karya Kreatif').slice(0, 180),
           category: item.category,
+          year: item.year?.trim() ? item.year.trim().slice(0, 32) : null,
           description: (item.description || '').slice(0, 1500),
-          ...(item.year?.trim() ? { year: item.year.trim().slice(0, 32) } : {}),
-          aspectClass: item.aspectClass || 'tall',
-          coverImage: safeCover.slice(0, 512),
+          aspect_class: item.aspectClass || 'tall',
+          cover_image: safeCover.slice(0, 2048),
           images: safeImgs,
-          workUrl: (item.workUrl || '').slice(0, 1024),
-          sortOrder,
-          isPublished: true,
-          isDeleted,
+          work_url: (item.workUrl || '').slice(0, 1024),
+          sort_order: sortOrder,
+          is_published: true,
+          is_deleted: isDeleted,
+          owner_uid: user.id,
         };
 
-        const docRef = doc(db, 'creativeWorks', wid);
-        await upsertWithTimestamps(
-          docRef,
-          `creativeWorks/${wid}`,
-          {
-            ...baseFields,
-            id: wid,
-            ownerUid: user.uid,
-          },
-          baseFields
-        );
+        const { error } = await client.from('creative_works').upsert({
+          ...row,
+          updated_at: new Date().toISOString(),
+        });
+        if (error) {
+          throw new Error(`Gagal menyimpan karya kreatif ke Supabase (${error.message}).`);
+        }
+
+        const cloudDoc = rowToCloudCreative(row);
+        setCloudCreatives((prev) => ({ ...prev, [wid]: cloudDoc }));
       });
     },
-    [isAdminSignedIn, user, runCloudTask, prepareImageRefForCloud, upsertWithTimestamps]
+    [isAdminSignedIn, user, runCloudTask, prepareImageRefForCloud]
   );
 
   const persistAchievementToCloud = useCallback(
     async (achievementId: string, images: GalleryImage[]) => {
-      if (!isAdminSignedIn || !user) return;
+      const client = supabase;
+      if (!client || !isAdminSignedIn || !user) return;
       await runCloudTask(async () => {
         const aid = sanitizeId(achievementId);
         const rawImgs = images.slice(0, 20);
         const safeImgs: GalleryImage[] = [];
         for (const g of rawImgs) {
-          const safeSrc = await prepareImageRefForCloud(g.src, user.uid);
+          const safeSrc = await prepareImageRefForCloud(g.src, user.id);
           safeImgs.push(cleanGalleryImage({ ...g, src: safeSrc }));
         }
 
-        const docRef = doc(db, 'achievements', aid);
-        await upsertWithTimestamps(
-          docRef,
-          `achievements/${aid}`,
-          {
+        const row: AchievementRow = {
+          id: aid,
+          images: safeImgs,
+          is_published: true,
+          owner_uid: user.id,
+        };
+
+        const { error } = await client.from('achievements').upsert({
+          ...row,
+          updated_at: new Date().toISOString(),
+        });
+        if (error) {
+          throw new Error(`Gagal menyimpan sertifikat ke Supabase (${error.message}).`);
+        }
+
+        setCloudAchievements((prev) => ({
+          ...prev,
+          [aid]: {
             id: aid,
             images: safeImgs,
             isPublished: true,
-            ownerUid: user.uid,
+            ownerUid: user.id,
           },
-          {
-            images: safeImgs,
-            isPublished: true,
-          }
-        );
+        }));
       });
     },
-    [isAdminSignedIn, user, runCloudTask, prepareImageRefForCloud, upsertWithTimestamps]
+    [isAdminSignedIn, user, runCloudTask, prepareImageRefForCloud]
   );
 
   const persistContactsToCloud = useCallback(
     async (nextChannels: ContactChannel[]) => {
-      if (!isAdminSignedIn || !user) return;
+      const client = supabase;
+      if (!client || !isAdminSignedIn || !user) return;
       await runCloudTask(async () => {
-        const docRef = doc(db, 'siteConfig', 'contact');
-        const payload = {
-          channels: nextChannels.slice(0, 10).map((c) => ({
-            id: c.id,
-            label: c.label.slice(0, 80),
-            value: (c.value || '').slice(0, 200),
-            url: (c.url || '').slice(0, 1024),
-          })),
-          updatedBy: user.uid,
-        };
-        await upsertWithTimestamps(docRef, 'siteConfig/contact', payload, payload);
+        const cleaned = nextChannels.slice(0, 10).map((c) => ({
+          id: c.id,
+          label: c.label.slice(0, 80),
+          value: (c.value || '').slice(0, 200),
+          url: (c.url || '').slice(0, 1024),
+        }));
+
+        const { error } = await client.from('site_config').upsert({
+          key: 'contact',
+          payload: { channels: cleaned },
+          updated_by: user.id,
+          updated_at: new Date().toISOString(),
+        });
+        if (error) {
+          throw new Error(`Gagal menyimpan kontak ke Supabase (${error.message}).`);
+        }
+
+        const nextMap: Record<string, { value: string; url: string }> = {};
+        for (const ch of cleaned) {
+          nextMap[ch.id] = { value: ch.value, url: ch.url };
+        }
+        setCloudContacts(nextMap);
       });
     },
-    [isAdminSignedIn, user, runCloudTask, upsertWithTimestamps]
+    [isAdminSignedIn, user, runCloudTask]
   );
+
+  const signInAdminWithEmailPassword = async (email: string, password: string) => {
+    setCloudError('');
+    if (!supabase) {
+      const diag = formatSupabaseAuthError(new Error('not-configured'));
+      setCloudError(diag.message);
+      throw new Error(diag.message);
+    }
+
+    const { error } = await supabase.auth.signInWithPassword({
+      email: email.trim(),
+      password,
+    });
+    if (error) {
+      const diag = formatSupabaseAuthError(error);
+      setCloudError(diag.message);
+      throw error;
+    }
+  };
 
   const signInAdminWithGoogle = async () => {
     setCloudError('');
-    try {
-      await signInWithPopup(auth, googleProvider);
-    } catch (err) {
-      const diag = formatFirebaseAuthError(err);
-      if (
-        (diag.code === 'auth/popup-blocked' ||
-          diag.code === 'auth/operation-not-supported-in-this-environment') &&
-        !isRunningInIframe()
-      ) {
-        await signInWithRedirect(auth, googleProvider);
-        return;
-      }
+    if (!supabase) {
+      const diag = formatSupabaseAuthError(new Error('not-configured'));
       setCloudError(diag.message);
-      throw err;
+      throw new Error(diag.message);
     }
-  };
 
-  const signInAdminWithRedirect = async () => {
-    setCloudError('');
     if (isRunningInIframe()) {
-      const err = new Error('Login redirect hanya dapat dijalankan di tab browser terpisah.');
-      setCloudError(err.message);
-      throw err;
+      const msg =
+        'Login Google OAuth tidak dapat dijalankan di dalam frame pratinjau. Gunakan login Email & Password di bawah atau klik "Buka di Tab Baru".';
+      setCloudError(msg);
+      throw new Error(msg);
     }
-    await signInWithRedirect(auth, googleProvider);
+
+    const redirectUrl = new URL(window.location.href);
+    redirectUrl.searchParams.set('editor', '1');
+
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: {
+        redirectTo: redirectUrl.toString(),
+      },
+    });
+    if (error) {
+      const diag = formatSupabaseAuthError(error);
+      setCloudError(diag.message);
+      throw error;
+    }
   };
 
   const signOutAdmin = async () => {
-    await signOut(auth);
+    if (!supabase) return;
+    await supabase.auth.signOut();
   };
 
   const syncLocalToCloud = async () => {
-    if (!isAdminSignedIn || !user) return;
+    const client = supabase;
+    if (!client || !isAdminSignedIn || !user) return;
     await runCloudTask(async () => {
       if (
         overrides.profileImage !== undefined ||
         overrides.profileTransform !== undefined ||
         overrides.cvUrl !== undefined
       ) {
-        const safeImgRef = await prepareImageRefForCloud(profile.profileImage, user.uid);
+        const safeImgRef = await prepareImageRefForCloud(profile.profileImage, user.id);
         const cleanedT = cleanTransform(profile.profileTransform);
-        const docRef = doc(db, 'siteConfig', 'profile');
-        const payload = {
-          profileImage: safeImgRef.slice(0, 512),
+        const payload: CloudProfileDoc = {
+          profileImage: safeImgRef.slice(0, 2048),
           ...(cleanedT ? { profileTransform: cleanedT } : {}),
           cvUrl: (profile.cvUrl || '').slice(0, 1024),
-          updatedBy: user.uid,
         };
-        await upsertWithTimestamps(docRef, 'siteConfig/profile', payload, payload);
+        const { error } = await client.from('site_config').upsert({
+          key: 'profile',
+          payload,
+          updated_by: user.id,
+          updated_at: new Date().toISOString(),
+        });
+        if (error) throw new Error(error.message);
+        setCloudProfile(payload);
       }
 
       if (overrides.contactChannels) {
@@ -1030,7 +1161,7 @@ export function PortfolioMediaProvider({ children }: { children: React.ReactNode
       profileImage: nextProfileImage,
       profileTransform: nextTransform,
       cvUrl: nextCvUrl,
-    });
+    }).catch(() => {});
   };
 
   const addProject = (input: NewProjectInput): string => {
@@ -1052,7 +1183,7 @@ export function PortfolioMediaProvider({ children }: { children: React.ReactNode
       return id;
     }
 
-    void persistProjectToCloud(created, projects.length, false);
+    void persistProjectToCloud(created, projects.length, false).catch(() => {});
     return id;
   };
 
@@ -1085,7 +1216,7 @@ export function PortfolioMediaProvider({ children }: { children: React.ReactNode
 
     if (!existingItem) return;
     const merged: ProjectItem = { ...existingItem, ...patch };
-    void persistProjectToCloud(merged, currentIdx, false);
+    void persistProjectToCloud(merged, currentIdx, false).catch(() => {});
   };
 
   const updateProjectMedia = (
@@ -1115,15 +1246,21 @@ export function PortfolioMediaProvider({ children }: { children: React.ReactNode
     const isDefault = defaultProjects.some((p) => p.id === projectId);
     if (isDefault) {
       const base = defaultProjects.find((p) => p.id === projectId);
-      if (base) void persistProjectToCloud(base, 999, true);
-    } else {
+      if (base) void persistProjectToCloud(base, 999, true).catch(() => {});
+    } else if (supabase) {
+      const client = supabase;
+      const pid = sanitizeId(projectId);
       void runCloudTask(async () => {
-        try {
-          await deleteDoc(doc(db, 'projects', sanitizeId(projectId)));
-        } catch (err) {
-          handleFirestoreError(err, OperationType.DELETE, `projects/${projectId}`);
+        const { error } = await client.from('projects').delete().eq('id', pid);
+        if (error) {
+          throw new Error(`Gagal menghapus proyek di Supabase (${error.message}).`);
         }
-      });
+        setCloudProjects((prev) => {
+          const next = { ...prev };
+          delete next[pid];
+          return next;
+        });
+      }).catch(() => {});
     }
   };
 
@@ -1139,7 +1276,7 @@ export function PortfolioMediaProvider({ children }: { children: React.ReactNode
       return;
     }
 
-    void persistAchievementToCloud(achievementId, images);
+    void persistAchievementToCloud(achievementId, images).catch(() => {});
   };
 
   const addCreativeWork = (input: NewCreativeWorkInput): string => {
@@ -1157,7 +1294,7 @@ export function PortfolioMediaProvider({ children }: { children: React.ReactNode
       return id;
     }
 
-    void persistCreativeToCloud(created, creativeWorks.length, false);
+    void persistCreativeToCloud(created, creativeWorks.length, false).catch(() => {});
     return id;
   };
 
@@ -1190,7 +1327,7 @@ export function PortfolioMediaProvider({ children }: { children: React.ReactNode
 
     if (!existingItem) return;
     const merged: CreativeWorkItem = { ...existingItem, ...patch };
-    void persistCreativeToCloud(merged, currentIdx, false);
+    void persistCreativeToCloud(merged, currentIdx, false).catch(() => {});
   };
 
   const updateCreativeWorkMedia = (
@@ -1220,15 +1357,21 @@ export function PortfolioMediaProvider({ children }: { children: React.ReactNode
     const isDefault = defaultCreativeWorks.some((w) => w.id === workId);
     if (isDefault) {
       const base = defaultCreativeWorks.find((w) => w.id === workId);
-      if (base) void persistCreativeToCloud(base, 999, true);
-    } else {
+      if (base) void persistCreativeToCloud(base, 999, true).catch(() => {});
+    } else if (supabase) {
+      const client = supabase;
+      const wid = sanitizeId(workId);
       void runCloudTask(async () => {
-        try {
-          await deleteDoc(doc(db, 'creativeWorks', sanitizeId(workId)));
-        } catch (err) {
-          handleFirestoreError(err, OperationType.DELETE, `creativeWorks/${workId}`);
+        const { error } = await client.from('creative_works').delete().eq('id', wid);
+        if (error) {
+          throw new Error(`Gagal menghapus karya di Supabase (${error.message}).`);
         }
-      });
+        setCloudCreatives((prev) => {
+          const next = { ...prev };
+          delete next[wid];
+          return next;
+        });
+      }).catch(() => {});
     }
   };
 
@@ -1248,7 +1391,7 @@ export function PortfolioMediaProvider({ children }: { children: React.ReactNode
       return;
     }
 
-    void persistContactsToCloud(nextChannels);
+    void persistContactsToCloud(nextChannels).catch(() => {});
   };
 
   const resetAllOverrides = () => {
@@ -1303,14 +1446,15 @@ export function PortfolioMediaProvider({ children }: { children: React.ReactNode
         creativeWorks,
         contactChannels,
         hasLocalOverrides,
+        supabaseConfigured: isSupabaseConfigured,
         authReady,
         user,
         isAdminSignedIn,
         cloudReady,
         cloudSyncState,
         cloudError,
+        signInAdminWithEmailPassword,
         signInAdminWithGoogle,
-        signInAdminWithRedirect,
         signOutAdmin,
         syncLocalToCloud,
         updateProfileMedia,
