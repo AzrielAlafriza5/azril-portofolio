@@ -1,5 +1,12 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { User, onAuthStateChanged, signInWithPopup, signOut } from 'firebase/auth';
+import {
+  User,
+  getRedirectResult,
+  onAuthStateChanged,
+  signInWithPopup,
+  signInWithRedirect,
+  signOut,
+} from 'firebase/auth';
 import {
   DocumentReference,
   collection,
@@ -33,8 +40,10 @@ import {
   OperationType,
   auth,
   db,
+  formatFirebaseAuthError,
   googleProvider,
   handleFirestoreError,
+  isRunningInIframe,
 } from '../firebase';
 import { compressDataUrl } from '../utils/mediaCompression';
 
@@ -126,6 +135,7 @@ interface PortfolioMediaContextValue {
   cloudSyncState: CloudSyncState;
   cloudError: string;
   signInAdminWithGoogle: () => Promise<void>;
+  signInAdminWithRedirect: () => Promise<void>;
   signOutAdmin: () => Promise<void>;
   syncLocalToCloud: () => Promise<void>;
   updateProfileMedia: (patch: {
@@ -275,11 +285,19 @@ export function PortfolioMediaProvider({ children }: { children: React.ReactNode
     }
   }, [mediaMap]);
 
-  // Auth listener
+  // Auth listener & redirect completion check
   useEffect(() => {
+    void getRedirectResult(auth).catch((err) => {
+      const diag = formatFirebaseAuthError(err);
+      setCloudError(diag.message);
+    });
+
     const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
       setUser(currentUser);
       setAuthReady(true);
+      if (currentUser) {
+        setCloudError('');
+      }
     });
     return unsubscribe;
   }, []);
@@ -435,6 +453,7 @@ export function PortfolioMediaProvider({ children }: { children: React.ReactNode
           if (snap.exists()) {
             const data = snap.data() as { dataUrl?: string };
             if (data.dataUrl) {
+              dataUrlRefMapRef.current.set(data.dataUrl, src);
               setMediaMap((prev) => ({ ...prev, [mediaId]: data.dataUrl! }));
             }
           }
@@ -490,6 +509,9 @@ export function PortfolioMediaProvider({ children }: { children: React.ReactNode
       if (existingRef) return existingRef;
 
       const compressed = await compressDataUrl(src);
+      if (compressed.dataUrl.length > 445000) {
+        throw new Error('Ukuran gambar terlalu besar setelah kompresi. Gunakan gambar dengan resolusi lebih kecil.');
+      }
       const mediaId = `media-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
       const mediaDocRef = doc(db, 'portfolioMedia', mediaId);
 
@@ -881,7 +903,31 @@ export function PortfolioMediaProvider({ children }: { children: React.ReactNode
 
   const signInAdminWithGoogle = async () => {
     setCloudError('');
-    await signInWithPopup(auth, googleProvider);
+    try {
+      await signInWithPopup(auth, googleProvider);
+    } catch (err) {
+      const diag = formatFirebaseAuthError(err);
+      if (
+        (diag.code === 'auth/popup-blocked' ||
+          diag.code === 'auth/operation-not-supported-in-this-environment') &&
+        !isRunningInIframe()
+      ) {
+        await signInWithRedirect(auth, googleProvider);
+        return;
+      }
+      setCloudError(diag.message);
+      throw err;
+    }
+  };
+
+  const signInAdminWithRedirect = async () => {
+    setCloudError('');
+    if (isRunningInIframe()) {
+      const err = new Error('Login redirect hanya dapat dijalankan di tab browser terpisah.');
+      setCloudError(err.message);
+      throw err;
+    }
+    await signInWithRedirect(auth, googleProvider);
   };
 
   const signOutAdmin = async () => {
@@ -1264,6 +1310,7 @@ export function PortfolioMediaProvider({ children }: { children: React.ReactNode
         cloudSyncState,
         cloudError,
         signInAdminWithGoogle,
+        signInAdminWithRedirect,
         signOutAdmin,
         syncLocalToCloud,
         updateProfileMedia,

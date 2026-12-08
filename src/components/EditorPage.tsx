@@ -7,6 +7,7 @@ import {
   Cloud,
   CloudOff,
   Copy,
+  ExternalLink,
   ImagePlus,
   Lock,
   LogIn,
@@ -21,7 +22,7 @@ import {
   Upload,
 } from 'lucide-react';
 import { usePortfolioMedia } from '../context/PortfolioMediaContext';
-import { ADMIN_EMAIL } from '../firebase';
+import { ADMIN_EMAIL, formatFirebaseAuthError, isRunningInIframe } from '../firebase';
 import {
   CreativeCategory,
   GalleryImage,
@@ -320,6 +321,7 @@ export function EditorPage({
     cloudSyncState,
     cloudError,
     signInAdminWithGoogle,
+    signInAdminWithRedirect,
     signOutAdmin,
     syncLocalToCloud,
     updateProfileMedia,
@@ -389,6 +391,19 @@ export function EditorPage({
   };
 
   const [authLoading, setAuthLoading] = useState(false);
+  const [authDiagnostic, setAuthDiagnostic] = useState<{
+    message: string;
+    canTryRedirect: boolean;
+    isPopupOrIframeBlocked: boolean;
+  } | null>(null);
+
+  const inIframe = isRunningInIframe();
+  const standaloneEditorUrl = (() => {
+    if (typeof window === 'undefined') return '?editor=1';
+    const url = new URL(window.location.href);
+    url.searchParams.set('editor', '1');
+    return url.toString();
+  })();
 
   const handleFilePreview = async (file: File | undefined, onLoaded: (dataUrl: string) => void) => {
     if (!file) return;
@@ -402,12 +417,36 @@ export function EditorPage({
 
   const handleAdminGoogleLogin = async () => {
     setAuthLoading(true);
+    setAuthDiagnostic(null);
     try {
       await signInAdminWithGoogle();
       notify('Berhasil masuk ke Firebase Cloud sebagai admin.');
-    } catch {
-      notify('Gagal masuk dengan Google. Pastikan pop-up diizinkan oleh browser.');
+    } catch (err) {
+      const diag = formatFirebaseAuthError(err);
+      setAuthDiagnostic({
+        message: diag.message,
+        canTryRedirect: diag.canTryRedirect,
+        isPopupOrIframeBlocked: diag.isPopupOrIframeBlocked,
+      });
+      setStatusNotice(diag.message);
     } finally {
+      setAuthLoading(false);
+    }
+  };
+
+  const handleAdminRedirectLogin = async () => {
+    setAuthLoading(true);
+    setAuthDiagnostic(null);
+    try {
+      await signInAdminWithRedirect();
+    } catch (err) {
+      const diag = formatFirebaseAuthError(err);
+      setAuthDiagnostic({
+        message: diag.message,
+        canTryRedirect: false,
+        isPopupOrIframeBlocked: diag.isPopupOrIframeBlocked,
+      });
+      setStatusNotice(diag.message);
       setAuthLoading(false);
     }
   };
@@ -740,8 +779,15 @@ export function EditorPage({
                     ? `Akun saat ini (${user.email ?? 'tidak dikenal'}) bukan admin utama (${ADMIN_EMAIL}). Silakan masuk dengan akun admin agar perubahan tersimpan ke Firebase.`
                     : `Masuk dengan akun Google admin (${ADMIN_EMAIL}) agar setiap unggahan foto dan link dokumentasi tersimpan permanen di Firebase dan tampil untuk semua pengunjung.`}
               </p>
-              {cloudError && (
-                <p className="mt-1.5 text-xs font-medium text-red-400">{cloudError}</p>
+              {(cloudError || authDiagnostic?.message) && (
+                <p className="mt-1.5 text-xs font-medium text-red-400">
+                  {authDiagnostic?.message || cloudError}
+                </p>
+              )}
+              {!isAdminSignedIn && inIframe && (
+                <p className="mt-1.5 text-[11px] leading-relaxed text-[#A1AA9B]">
+                  Catatan: Login Google di dalam frame pratinjau sering diblokir oleh kebijakan browser. Jika tombol masuk gagal, buka halaman ini di tab browser baru.
+                </p>
               )}
             </div>
           </div>
@@ -760,15 +806,41 @@ export function EditorPage({
             )}
 
             {!isAdminSignedIn ? (
-              <button
-                type="button"
-                onClick={handleAdminGoogleLogin}
-                disabled={authLoading}
-                className="inline-flex min-h-[40px] items-center gap-2 rounded-lg bg-[#B5D45D] px-4 py-2 text-xs font-semibold text-[#101510] hover:bg-[#DCECB8] disabled:opacity-50"
-              >
-                <LogIn className="h-3.5 w-3.5" />
-                <span>{authLoading ? 'Menghubungkan...' : 'Masuk Google Admin'}</span>
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={handleAdminGoogleLogin}
+                  disabled={authLoading}
+                  className="inline-flex min-h-[40px] items-center gap-2 rounded-lg bg-[#B5D45D] px-4 py-2 text-xs font-semibold text-[#101510] hover:bg-[#DCECB8] disabled:opacity-50"
+                >
+                  <LogIn className="h-3.5 w-3.5" />
+                  <span>{authLoading ? 'Menghubungkan...' : 'Masuk Google Admin'}</span>
+                </button>
+
+                {(inIframe || authDiagnostic?.isPopupOrIframeBlocked) && (
+                  <a
+                    href={standaloneEditorUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="liquid-glass-subtle liquid-glass-interactive inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-[#B5D45D]/40 px-3.5 py-2 text-xs font-medium text-[#DCECB8] hover:border-[#B5D45D] hover:text-[#F5F7EF]"
+                  >
+                    <ExternalLink className="h-3.5 w-3.5" />
+                    <span>Buka di Tab Baru</span>
+                  </a>
+                )}
+
+                {!inIframe && authDiagnostic?.canTryRedirect && (
+                  <button
+                    type="button"
+                    onClick={handleAdminRedirectLogin}
+                    disabled={authLoading}
+                    className="liquid-glass-subtle liquid-glass-interactive inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-[#B5D45D]/40 px-3.5 py-2 text-xs font-medium text-[#DCECB8] hover:border-[#B5D45D] hover:text-[#F5F7EF] disabled:opacity-50"
+                  >
+                    <RefreshCw className="h-3.5 w-3.5" />
+                    <span>Login Mode Redirect</span>
+                  </button>
+                )}
+              </>
             ) : (
               <button
                 type="button"

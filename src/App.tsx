@@ -64,9 +64,20 @@ function PortfolioAppContent() {
   const [cvModalOpen, setCvModalOpen] = useState(false);
 
   // Strict read-only mode by default; Editor requires PIN Azril90PRT via AZRIL logo
-  const [isEditorUnlocked, setIsEditorUnlocked] = useState(false);
-  const [isEditorOpen, setIsEditorOpen] = useState(false);
-  const [pinModalOpen, setPinModalOpen] = useState(false);
+  const [isEditorUnlocked, setIsEditorUnlocked] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    return window.sessionStorage.getItem('azril_editor_unlocked') === '1';
+  });
+  const [isEditorOpen, setIsEditorOpen] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    const params = new URLSearchParams(window.location.search);
+    return params.get('editor') === '1' && window.sessionStorage.getItem('azril_editor_unlocked') === '1';
+  });
+  const [pinModalOpen, setPinModalOpen] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    const params = new URLSearchParams(window.location.search);
+    return params.get('editor') === '1' && window.sessionStorage.getItem('azril_editor_unlocked') !== '1';
+  });
   const [editorTarget, setEditorTarget] = useState<{
     tab: EditorTab;
     itemId?: string;
@@ -166,6 +177,11 @@ function PortfolioAppContent() {
   };
 
   const handlePinVerified = () => {
+    try {
+      window.sessionStorage.setItem('azril_editor_unlocked', '1');
+    } catch {
+      // Ignore storage failures
+    }
     setIsEditorUnlocked(true);
     setPinModalOpen(false);
     setSelectedProjectId(null);
@@ -184,9 +200,24 @@ function PortfolioAppContent() {
           initialItemId={editorTarget.itemId}
           onBackToSite={() => {
             setIsEditorOpen(false);
+            if (window.location.search.includes('editor=1')) {
+              const url = new URL(window.location.href);
+              url.searchParams.delete('editor');
+              window.history.replaceState({}, '', url.toString());
+            }
             window.scrollTo({ top: 0 });
           }}
           onLockAndExit={() => {
+            try {
+              window.sessionStorage.removeItem('azril_editor_unlocked');
+            } catch {
+              // Ignore storage failures
+            }
+            if (window.location.search.includes('editor=1')) {
+              const url = new URL(window.location.href);
+              url.searchParams.delete('editor');
+              window.history.replaceState({}, '', url.toString());
+            }
             setIsEditorOpen(false);
             setIsEditorUnlocked(false);
             window.scrollTo({ top: 0 });

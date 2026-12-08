@@ -63,6 +63,9 @@ export async function compressDataUrl(
       if (result.dataUrl.length > maxLength) {
         result = tryEncode(Math.round(targetW * 0.7), Math.round(targetH * 0.7));
       }
+      if (result.dataUrl.length > maxLength) {
+        result = tryEncode(Math.round(targetW * 0.45), Math.round(targetH * 0.45));
+      }
       resolve(result);
     };
     img.onerror = () => {
